@@ -230,6 +230,46 @@ defmodule HllConditionalActions.BalanceTest do
       assert ended == at(40)
     end
 
+    test "a fast 5-0 makes the previous match dominant, when asked", %{server: server} do
+      # Match A: the allies win 5-0 in 20 minutes with the same kills.
+      a = sides(12)
+      Balance.decide_warmup(server, a, %{}, now: at(0))
+
+      assert %Plan{kills_ratio: 100} =
+               Balance.close_match(server, a, %{"allied_score" => 5, "axis_score" => 0},
+                 now: at(20)
+               )
+
+      b = sides(12, teams: %{"a" => "axis", "x" => "allies"})
+
+      # Off by default: equal kills and points are not dominant.
+      assert %Plan{rule_fired: nil} = Balance.decide_warmup(server, b, %{}, now: at(23))
+    end
+
+    test "with the fast 5-0 on, the group of a quick stomp gets a plan", %{server: server} do
+      {:ok, _} = Balance.save_settings(Balance.get_settings(server.id), %{stomp_minutes: 30})
+
+      a = sides(12)
+      Balance.decide_warmup(server, a, %{}, now: at(0))
+      Balance.close_match(server, a, %{"allied_score" => 5, "axis_score" => 0}, now: at(20))
+
+      b = sides(12, teams: %{"a" => "axis", "x" => "allies"})
+
+      assert %Plan{rule_fired: "previous", stack_side: "axis"} =
+               Balance.decide_warmup(server, b, %{}, now: at(23))
+    end
+
+    test "a 5-0 slower than the limit is not dominant by itself", %{server: server} do
+      {:ok, _} = Balance.save_settings(Balance.get_settings(server.id), %{stomp_minutes: 30})
+
+      a = sides(12)
+      Balance.decide_warmup(server, a, %{}, now: at(0))
+      Balance.close_match(server, a, %{"allied_score" => 5, "axis_score" => 0}, now: at(45))
+
+      b = sides(12, teams: %{"a" => "axis", "x" => "allies"})
+      assert %Plan{rule_fired: nil} = Balance.decide_warmup(server, b, %{}, now: at(48))
+    end
+
     test "a player a plan moved rests before being moved again", %{server: server} do
       {:ok, _} =
         Balance.save_settings(Balance.get_settings(server.id), %{

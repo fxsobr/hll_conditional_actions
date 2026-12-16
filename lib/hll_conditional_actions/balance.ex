@@ -72,6 +72,18 @@ defmodule HllConditionalActions.Balance do
   def change_settings(%Settings{} = settings, attrs \\ %{}),
     do: Settings.changeset(settings, attrs)
 
+  @doc """
+  Saves the simulator's settings for a server, so its tab opens on them.
+  `params` is what the simulator's form sends, already normalized.
+  """
+  @spec save_simulator(term(), map()) :: {:ok, Settings.t()} | {:error, Ecto.Changeset.t()}
+  def save_simulator(server_id, params) when is_map(params) do
+    server_id
+    |> get_settings()
+    |> Ecto.Changeset.change(simulator: params)
+    |> Repo.insert_or_update()
+  end
+
   @doc "Saves a server's settings."
   @spec save_settings(Settings.t(), map()) :: {:ok, Settings.t()} | {:error, Ecto.Changeset.t()}
   def save_settings(%Settings{} = settings, attrs) do
@@ -550,10 +562,26 @@ defmodule HllConditionalActions.Balance do
     end
   end
 
-  defp dominant?(%Plan{kills_ratio: kills, points_ratio: points}, settings) do
-    (is_integer(kills) and kills >= settings.kills_ratio) or
+  defp dominant?(%Plan{kills_ratio: kills, points_ratio: points} = plan, settings) do
+    fast_stomp?(plan, settings.stomp_minutes) or
+      (is_integer(kills) and kills >= settings.kills_ratio) or
       (is_integer(points) and points >= settings.points_ratio)
   end
+
+  # A 5-0 over in `minutes` or less, from the warmup decision to the end:
+  # a rush of the sectors can win with fewer kills than the loser.
+  defp fast_stomp?(_plan, minutes) when not is_integer(minutes) or minutes <= 0, do: false
+
+  defp fast_stomp?(
+         %Plan{allied_score: allied, axis_score: axis, started_at: %DateTime{} = from} = plan,
+         minutes
+       )
+       when is_integer(allied) and is_integer(axis) do
+    abs(allied - axis) == 5 and match?(%DateTime{}, plan.ended_at) and
+      DateTime.diff(plan.ended_at, from) <= minutes * 60
+  end
+
+  defp fast_stomp?(_plan, _minutes), do: false
 
   # Players a decision moved within the cooldown, on any server.
   defp resting_players(0, _now), do: MapSet.new()

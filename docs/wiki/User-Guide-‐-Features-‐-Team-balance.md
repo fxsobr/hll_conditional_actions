@@ -140,7 +140,11 @@ deciding when a match gets a plan:
 
 *A 5-0 in up to (minutes) is dominant* (0, off, by default; try 30) makes a
 fast 5-0 dominant whatever the kills and points: a rush of the sectors can
-win in 12 minutes with fewer kills than the loser.
+win in 12 minutes with fewer kills than the loser. Since 0.8.1 the real
+decision has the same setting (*... or a 5-0 in up to (minutes)*).
+
+*Save these settings* keeps the simulator's settings for the server: its
+tab opens on them next time. It does not change the decision.
 
 For each it shows how many matches it acts on, how many of the fast
 matches (over in 30 minutes) and of the **repeated stomps** (the previous
@@ -254,6 +258,7 @@ on length: in a long match more players leave on their own.
 | **When a match gets a plan** | Dominant previous match | See [the rules](#the-decision-in-the-preparation) |
 | **Unbalanced from** | 35 points | The gap from which a match gets a plan; the plan aims for half |
 | **Winner's kills / points** | 150% / 130% of the loser's | What makes a previous match dominant |
+| **... or a 5-0 in up to (minutes)** | 0 (off) | A 5-0 over that fast is dominant whatever the kills and points; 30 caught the most fast matches in the simulator |
 | **Winners still together** | 85% | On one side, for the rule to fire |
 | **Extra points for the previous winners** | 30 | |
 | **A moved player rests for** | 3 hours | |
