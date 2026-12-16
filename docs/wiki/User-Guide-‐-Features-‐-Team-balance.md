@@ -166,7 +166,7 @@ Two sources of matches:
 
 The average rating hides a team of a few stars and many beginners: it reads
 as even with a team of steady players. The simulator reads the same matches
-five ways:
+eight ways:
 
 - **Average rating** — what the balance uses
 - **Average and the 15 best of each side** — half and half (Squad's
@@ -175,11 +175,46 @@ five ways:
   counts 1450, 1600 or 1900 (Battlefield's AdKats weighs its stars far more
   than linearly)
 
+Those five read the teams as they finished the match. Three more read only
+the players on the server when the warmup ended — what the balance can know
+when it decides:
+
+- **Average rating, warmup teams** — the balance rating, on the warmup
+  teams
+- **The side the map favours** — no players at all, only how often each
+  side has won on that map
+- **Win rating by situation, warmup teams** — see below
+
 For each: how often the stronger side won; among the quarter of matches it
 reads as most uneven, how often the stronger side won and how many were over
 in 30 minutes; how many of all the fast matches fall in that quarter; and the
 gap that flags as many matches as your trigger does on the average, since
-weighing the stars makes every gap bigger.
+weighing the stars makes every gap bigger. A measure that cannot read some
+matches (no timeline kept yet, a map with no lean) says how many it read.
+
+#### The win rating by situation
+
+The idea behind HLLRecords' *Win ELO*, on the matches this app keeps. Since
+0.8.0 the app keeps, for every match, when each player joined, switched sides
+or squads and left, and when each sector changed hands — CRCON records both
+in its match history; older matches are read again a few at a time.
+
+Every stretch a player spends on one side is a small bet on that side: its
+chance to win, from both sides' strength (each player weighed by how long
+they were there), the score when the stretch began and the side the map
+favours. When the match ends, the rating moves by how surprising the result
+was:
+
+- winning as the underdog, or after joining the side that was behind, is
+  worth a lot; a win the strength and the score already promised, little
+- leaving a side that goes on to lose still counts half a match: leaving
+  early does not escape the loss
+- a new player's rating moves faster, settling as their matches add up
+- kills and points do not count — only winning does
+
+It only learns from the matches that ended before the one it predicts, so
+unlike the *History* source it is never flattered by the result. Only in the
+simulator; the real decision keeps the balance rating.
 
 *Players above 1000 count more (%)* replays the balance with that weight:
 the gaps, the trigger and the plans all use it, so the plans break the stars

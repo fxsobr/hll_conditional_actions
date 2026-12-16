@@ -18,6 +18,12 @@ defmodule HllConditionalActions.Matches do
   differently. CRCON also writes 0 for a player in no squad, so an unassigned
   player is counted in Able - a limit of the stored history, not of this
   page.
+
+  The same history keeps when the score changed (`cap_flips/1`), and each
+  player's units in time order (`units/1`): when they joined, switched sides
+  or squads and left. CRCON starts the unit history when the warmup ends,
+  so the players on the server then all have their first unit about two
+  minutes in.
   """
 
   alias HllConditionalActions.Crcon
@@ -56,7 +62,12 @@ defmodule HllConditionalActions.Matches do
   def get(%Server{} = server, id) do
     with {:ok, %{} = match} <- Crcon.get_map_scoreboard(server, id) do
       stats = Map.get(match, "player_stats") || []
-      {:ok, match |> summary() |> Map.put(:roster, roster(stats, server.game))}
+
+      {:ok,
+       match
+       |> summary()
+       |> Map.put(:roster, roster(stats, server.game))
+       |> Map.put(:cap_flips, cap_flips(match["cap_flips"]))}
     else
       {:ok, _unexpected} -> {:error, :unexpected_payload}
       error -> error
@@ -90,10 +101,53 @@ defmodule HllConditionalActions.Matches do
          "vehicle_kills" => stat["vehicle_kills"],
          "kills_streak" => stat["kills_streak"],
          "map_playtime_seconds" => stat["time_seconds"],
-         "level" => stat["level"]
+         "level" => stat["level"],
+         "units" => units(stat["units"])
        }}
     end)
   end
+
+  @doc """
+  A player's unit history, kept small and in time order: the seconds since
+  the match started, the team (1 allies, 2 axis, -111 none), the squad index
+  and the role ID.
+
+      iex> HllConditionalActions.Matches.units([
+      ...>   %{"ts" => 564, "team" => -111, "squad" => -111, "role" => -111},
+      ...>   %{"ts" => 121, "team" => 2, "squad" => 0, "role" => 1, "extra" => true}
+      ...> ])
+      [%{"ts" => 121, "team" => 2, "squad" => 0, "role" => 1},
+       %{"ts" => 564, "team" => -111, "squad" => -111, "role" => -111}]
+  """
+  @spec units(term()) :: [map()]
+  def units(units) when is_list(units) do
+    units
+    |> Enum.filter(&(is_map(&1) and is_integer(&1["ts"])))
+    |> Enum.map(&Map.take(&1, ["ts", "team", "squad", "role"]))
+    |> Enum.sort_by(& &1["ts"])
+  end
+
+  def units(_none), do: []
+
+  @doc """
+  When the score changed, in time order.
+
+      iex> HllConditionalActions.Matches.cap_flips([
+      ...>   %{"allied_score" => 2, "axis_score" => 3, "ts" => 339},
+      ...>   %{"allied_score" => 2, "axis_score" => 2, "ts" => 1}
+      ...> ])
+      [%{"ts" => 1, "allied" => 2, "axis" => 2}, %{"ts" => 339, "allied" => 2, "axis" => 3}]
+  """
+  @spec cap_flips(term()) :: [map()]
+  def cap_flips(flips) when is_list(flips) do
+    for %{"ts" => ts, "allied_score" => allied, "axis_score" => axis} <- flips,
+        is_integer(ts) and is_integer(allied) and is_integer(axis) do
+      %{"ts" => ts, "allied" => allied, "axis" => axis}
+    end
+    |> Enum.sort_by(& &1["ts"])
+  end
+
+  def cap_flips(_none), do: []
 
   defp summary(match) do
     started_at = datetime(match["start"])

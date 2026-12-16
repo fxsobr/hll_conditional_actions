@@ -31,6 +31,9 @@ defmodule HllConditionalActions.Players.MatchStat do
     field :support, :integer, default: 0
     field :vehicles_destroyed, :integer, default: 0
     field :playtime_seconds, :integer, default: 0
+    # When the player joined, switched sides or squads and left, as CRCON's
+    # unit history has it (`Matches.units/1`); nil when read before 0.8.
+    field :units, {:array, :map}
 
     timestamps(type: :utc_datetime, updated_at: false)
   end

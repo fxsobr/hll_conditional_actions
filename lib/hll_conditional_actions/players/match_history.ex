@@ -8,6 +8,10 @@ defmodule HllConditionalActions.Players.MatchHistory do
   per window per server. A finished match never changes, so each is read
   once - `MatchImport` remembers which. The first sync backfills the most
   recent 25 matches; every later one picks up what finished since.
+
+  Matches read before the timelines were kept (`MatchImport.cap_flips` is
+  nil) are read again, newest first, a few per sync, to fill in each
+  player's units and the score history (`backfill_timelines/2`).
   """
 
   import Ecto.Query
@@ -25,6 +29,8 @@ defmodule HllConditionalActions.Players.MatchHistory do
   @every :timer.minutes(3)
   @page 30
   @max_new 25
+  # Older matches read again per sync for their timelines.
+  @backfill_per_sync 10
 
   @doc """
   Reads the finished matches of `server` not read yet, when the last sync
@@ -61,6 +67,7 @@ defmodule HllConditionalActions.Players.MatchHistory do
           on_timeout: :kill_task
         )
         |> Enum.count(&match?({:ok, :ok}, &1))
+        |> tap(fn _count -> backfill_timelines(server, @backfill_per_sync) end)
 
       _error ->
         0
@@ -76,7 +83,7 @@ defmodule HllConditionalActions.Players.MatchHistory do
   the squads and the result knows them afterwards; its lines are not
   duplicated.
   """
-  @spec import_match(Server.t(), term()) :: :ok | :error
+  @spec import_match(Server.t(), term()) :: :ok | {:error, term()}
   def import_match(server, id) do
     case Matches.get(server, id) do
       {:ok, match} ->
@@ -88,7 +95,7 @@ defmodule HllConditionalActions.Players.MatchHistory do
           |> Enum.chunk_every(200)
           |> Enum.each(
             &Repo.insert_all(MatchStat, &1,
-              on_conflict: {:replace, [:unit_name]},
+              on_conflict: {:replace, [:unit_name, :units]},
               conflict_target: [:server_id, :match_id, :player_id]
             )
           )
@@ -103,19 +110,64 @@ defmodule HllConditionalActions.Players.MatchHistory do
                 ended_at: truncate(match.ended_at),
                 allied_score: match.allied,
                 axis_score: match.axis,
+                cap_flips: Map.get(match, :cap_flips, []),
                 inserted_at: now
               }
             ],
-            on_conflict: {:replace, [:allied_score, :axis_score]},
+            on_conflict: {:replace, [:allied_score, :axis_score, :cap_flips]},
             conflict_target: [:server_id, :match_id]
           )
         end)
 
         :ok
 
-      _error ->
-        :error
+      {:error, _reason} = error ->
+        error
     end
+  end
+
+  @doc """
+  Reads again up to `limit` matches of `server` that were read before the
+  timelines were kept, newest first. A match CRCON answers for without its
+  history is marked read with an empty score history, so it is not asked
+  for again; when CRCON cannot be reached, the backfill stops and tries
+  again next time. Returns how many were filled in.
+  """
+  @spec backfill_timelines(Server.t(), pos_integer()) :: non_neg_integer()
+  def backfill_timelines(%Server{} = server, limit) do
+    MatchImport
+    |> where([i], i.server_id == ^server.id and is_nil(i.cap_flips))
+    |> order_by([i], desc: i.ended_at)
+    |> limit(^limit)
+    |> select([i], i.match_id)
+    |> Repo.all()
+    |> Enum.reduce_while(0, &backfill_one(server, &1, &2))
+  end
+
+  defp backfill_one(server, match_id, done) do
+    case import_match(server, match_id) do
+      :ok ->
+        {:cont, done + 1}
+
+      {:error, reason} ->
+        if gone?(reason) do
+          give_up(server, match_id)
+          {:cont, done}
+        else
+          {:halt, done}
+        end
+    end
+  end
+
+  # CRCON answered, but not with the match: asking again will not help.
+  defp gone?(:unexpected_payload), do: true
+  defp gone?(%{reason: :command_failed}), do: true
+  defp gone?(_unreachable), do: false
+
+  defp give_up(server, match_id) do
+    MatchImport
+    |> where([i], i.server_id == ^server.id and i.match_id == ^match_id)
+    |> Repo.update_all(set: [cap_flips: []])
   end
 
   @doc false
@@ -146,6 +198,7 @@ defmodule HllConditionalActions.Players.MatchHistory do
         support: stat(player, "support"),
         vehicles_destroyed: stat(player, "vehicles_destroyed"),
         playtime_seconds: seconds(player),
+        units: player["units"] || [],
         inserted_at: now
       }
     end

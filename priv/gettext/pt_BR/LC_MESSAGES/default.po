@@ -1161,7 +1161,7 @@ msgid "Roles"
 msgstr "Papéis"
 
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:1004
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1162
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1177
 #: lib/hll_conditional_actions_web/live/execution_live/index.ex:413
 #: lib/hll_conditional_actions_web/live/execution_live/index.ex:519
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:1118
@@ -3617,8 +3617,8 @@ msgstr "Tudo em ordem"
 #: lib/hll_conditional_actions_web/components/community_components.ex:342
 #: lib/hll_conditional_actions_web/components/live_components.ex:45
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:1271
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1242
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1361
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1261
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1380
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:140
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:136
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:308
@@ -3640,8 +3640,8 @@ msgstr "Atenção"
 #: lib/hll_conditional_actions_web/components/community_components.ex:343
 #: lib/hll_conditional_actions_web/components/live_components.ex:45
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:1272
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1246
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1362
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1265
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1381
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:141
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:137
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:320
@@ -3727,7 +3727,7 @@ msgstr "Relatório da partida"
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:622
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:713
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:817
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1132
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1147
 #: lib/hll_conditional_actions_web/live/marketplace_live.ex:563
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:488
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1331
@@ -4542,7 +4542,7 @@ msgid "Admin log"
 msgstr "Log da administração"
 
 #: lib/hll_conditional_actions_web/components/rating_components.ex:406
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1350
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1369
 #, elixir-autogen, elixir-format
 msgid "Balanced"
 msgstr "Equilibrado"
@@ -24021,7 +24021,7 @@ msgid_plural "%{count} matches measured this week"
 msgstr[0] "%{count} partida medida esta semana"
 msgstr[1] "%{count} partidas medidas esta semana"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1372
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1391
 #, elixir-autogen, elixir-format
 msgid "%{points} pts"
 msgstr "%{points} pts"
@@ -24036,7 +24036,7 @@ msgstr "%{points} com os planos"
 msgid "%{squad} (%{count}) from %{team}: %{names}"
 msgstr "%{squad} (%{count}) dos %{team}: %{names}"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1309
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1328
 #, elixir-autogen, elixir-format
 msgid "%{team} stronger by %{gap} points, %{count} players."
 msgstr "%{team} mais fortes por %{gap} pontos, %{count} jogadores."
@@ -24061,7 +24061,7 @@ msgstr "Balanceamento"
 msgid "Balance settings saved."
 msgstr "Configurações do balanceamento salvas."
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1234
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1253
 #, elixir-autogen, elixir-format
 msgid "CRCON did not answer."
 msgstr "O CRCON não respondeu."
@@ -24076,7 +24076,7 @@ msgstr "Não publicar"
 msgid "Each match is measured when it ends, on the servers with the module."
 msgstr "Cada partida é medida quando termina, nos servidores com o módulo."
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1251
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1270
 #, elixir-autogen, elixir-format
 msgid "Gap of %{points} points"
 msgstr "Diferença de %{points} pontos"
@@ -24139,7 +24139,7 @@ msgstr "Máximo de jogadores a mais num time"
 msgid "Most players moved per match"
 msgstr "Máximo de jogadores movidos por partida"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1332
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1351
 #, elixir-autogen, elixir-format
 msgid "No group could be moved within the limits."
 msgstr "Nenhum grupo pôde ser movido dentro dos limites."
@@ -24154,12 +24154,12 @@ msgstr "Nenhuma partida medida ainda"
 msgid "No server runs the team balance"
 msgstr "Nenhum servidor usa o balanceamento"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1364
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1383
 #, elixir-autogen, elixir-format
 msgid "No squad"
 msgstr "Sem squad"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1236
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1255
 #, elixir-autogen, elixir-format
 msgid "Nobody is playing."
 msgstr "Ninguém jogando."
@@ -24216,19 +24216,19 @@ msgstr "Desequilibradas"
 msgid "Unbalanced from (points of gap)"
 msgstr "Desequilíbrio a partir de (pontos de diferença)"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1315
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1334
 #, elixir-autogen, elixir-format
 msgid "With the plan: %{gap} points."
 msgstr "Com o plano: %{gap} pontos."
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1342
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1361
 #, elixir-autogen, elixir-format
 msgid "Would move %{count}"
 msgid_plural "Would move %{count}"
 msgstr[0] "Moveria %{count}"
 msgstr[1] "Moveria %{count}"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1324
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1343
 #, elixir-autogen, elixir-format
 msgid "from %{team} to the other team"
 msgstr "dos %{team} para o outro time"
@@ -24260,24 +24260,24 @@ msgid_plural "%{count} matches, %{fast} of them over in 30 minutes or less."
 msgstr[0] "%{count} partida, %{fast} delas encerradas em até 30 minutos."
 msgstr[1] "%{count} partidas, %{fast} delas encerradas em até 30 minutos."
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1177
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1192
 #, elixir-autogen, elixir-format
 msgid "%{count} time"
 msgid_plural "%{count} times"
 msgstr[0] "%{count} vez"
 msgstr[1] "%{count} vezes"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1214
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1233
 #, elixir-autogen, elixir-format
 msgid "%{from}+ pts"
 msgstr "%{from}+ pts"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1215
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1234
 #, elixir-autogen, elixir-format
 msgid "%{from}-%{to} pts"
 msgstr "%{from} a %{to} pts"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1168
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1183
 #, elixir-autogen, elixir-format
 msgid "%{moved} moves of %{players} different players. The ones it would move most:"
 msgstr "%{moved} trocas de %{players} jogadores diferentes. Os que seriam movidos mais vezes:"
@@ -24293,7 +24293,7 @@ msgstr "... ou pontos do vencedor (% dos do perdedor)"
 msgid "Acts on"
 msgstr "Age em"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1191
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1206
 #, elixir-autogen, elixir-format
 msgid "Both"
 msgstr "As duas"
@@ -24303,7 +24303,7 @@ msgstr "As duas"
 msgid "Different players moved"
 msgstr "Jogadores diferentes movidos"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1120
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1135
 #, elixir-autogen, elixir-format
 msgid "Does the rating predict?"
 msgstr "A nota prevê?"
@@ -24314,7 +24314,7 @@ msgstr "A nota prevê?"
 msgid "Dominant previous match: winner's kills (% of the loser's)"
 msgstr "Partida anterior dominante: abates do vencedor (% dos do perdedor)"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1192
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1207
 #, elixir-autogen, elixir-format
 msgid "Either"
 msgstr "Qualquer uma"
@@ -24335,12 +24335,12 @@ msgstr "Partidas rápidas atingidas"
 msgid "Favourite's chance before → after"
 msgstr "Chance do favorito antes → depois"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1123
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1138
 #, elixir-autogen, elixir-format
 msgid "For each band of gap: how often the stronger side won, and how often the match was over in 30 minutes."
 msgstr "Para cada faixa de diferença: quantas vezes o lado mais forte venceu e quantas vezes a partida acabou em até 30 minutos."
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1131
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1146
 #, elixir-autogen, elixir-format
 msgid "Gap"
 msgstr "Diferença"
@@ -24388,17 +24388,17 @@ msgstr "Movidos por partida"
 msgid "No match in this period"
 msgstr "Nenhuma partida neste período"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1134
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1149
 #, elixir-autogen, elixir-format
 msgid "Over in 30 min"
 msgstr "Acabou em até 30 min"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1189
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1204
 #, elixir-autogen, elixir-format
 msgid "Previous match"
 msgstr "Partida anterior"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1188
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1203
 #, elixir-autogen, elixir-format
 msgid "Rating gap"
 msgstr "Diferença de nota"
@@ -24414,7 +24414,7 @@ msgid "Repeated stomps: matches where the previous match's dominant winners, sti
 msgstr "Atropelos repetidos: partidas em que os vencedores dominantes da partida anterior, ainda juntos, venceram de novo. A chance do favorito vem da tabela abaixo."
 
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:1071
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1133
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1148
 #, elixir-autogen, elixir-format
 msgid "Stronger side won"
 msgstr "Lado mais forte venceu"
@@ -24429,7 +24429,7 @@ msgstr "Não foi possível rodar a simulação. Tente um período menor."
 msgid "What if"
 msgstr "E se"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1154
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1169
 #, elixir-autogen, elixir-format
 msgid "Who would pay for it"
 msgstr "Quem pagaria por isso"
@@ -24440,22 +24440,22 @@ msgstr "Quem pagaria por isso"
 msgid "Winners still together on one side (%)"
 msgstr "Vencedores ainda juntos num lado (%)"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1196
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1211
 #, elixir-autogen, elixir-format
 msgid "a dominant group is together again"
 msgstr "um grupo dominante está junto de novo"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1198
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1213
 #, elixir-autogen, elixir-format
 msgid "far apart and a dominant group"
 msgstr "times distantes e um grupo dominante"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1199
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1214
 #, elixir-autogen, elixir-format
 msgid "far apart or a dominant group"
 msgstr "times distantes ou um grupo dominante"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1195
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1210
 #, elixir-autogen, elixir-format
 msgid "the teams are far apart"
 msgstr "os times estão distantes"
@@ -24472,7 +24472,7 @@ msgid_plural "%{count} maps hold under %{share}% of the matches each. Against th
 msgstr[0] "%{count} mapa tem menos de %{share}% das partidas. Contra os demais:"
 msgstr[1] "%{count} mapas têm menos de %{share}% das partidas cada. Contra os demais:"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1302
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1321
 #, elixir-autogen, elixir-format
 msgid "%{count} of the previous match's dominant winners are together again (%{together}% on one side)."
 msgstr "%{count} vencedores dominantes da partida anterior estão juntos de novo (%{together}% num lado)."
@@ -24513,7 +24513,7 @@ msgstr "Jogador movido descansa por (horas)"
 msgid "Both: gap and dominant previous match"
 msgstr "Ambos: diferença e partida anterior dominante"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1295
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1314
 #, elixir-autogen, elixir-format
 msgid "Decided in the preparation"
 msgstr "Decidido na preparação"
@@ -24533,7 +24533,7 @@ msgstr "Partida anterior dominante (recomendado)"
 msgid "Either: gap or dominant previous match"
 msgstr "Qualquer um: diferença ou partida anterior dominante"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1344
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1363
 #, elixir-autogen, elixir-format
 msgid "End only"
 msgstr "Só o fim"
@@ -24601,7 +24601,7 @@ msgstr "A decisão é tomada nos dois minutos de preparação de cada partida, n
 msgid "The other maps"
 msgstr "Os demais mapas"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1285
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1304
 #, elixir-autogen, elixir-format
 msgid "The previous match's dominant group, together again"
 msgstr "O grupo dominante da partida anterior, junto de novo"
@@ -24636,12 +24636,12 @@ msgstr "pela partida anterior"
 msgid "by the rating gap"
 msgstr "pela diferença de nota"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1289
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1308
 #, elixir-autogen, elixir-format
 msgid "group lost"
 msgstr "grupo perdeu"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1288
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1307
 #, elixir-autogen, elixir-format
 msgid "group won again"
 msgstr "grupo venceu de novo"
@@ -24656,7 +24656,7 @@ msgstr "menos jogado"
 msgid "stayed for the next match"
 msgstr "ficaram para a partida seguinte"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1298
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1317
 #, elixir-autogen, elixir-format
 msgid "teams read from the previous match, swapped"
 msgstr "times lidos da partida anterior, invertidos"
@@ -24681,12 +24681,12 @@ msgstr "%{value} p.p."
 msgid "... over in 30 min"
 msgstr "... acabou em 30 min"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1205
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1220
 #, elixir-autogen, elixir-format
 msgid "Average and the %{count} best of each side"
 msgstr "Média e os %{count} melhores de cada lado"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1202
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1217
 #, elixir-autogen, elixir-format
 msgid "Average rating"
 msgstr "Nota média"
@@ -24716,7 +24716,7 @@ msgstr "Medida"
 msgid "Most uneven quarter: stronger side won"
 msgstr "Quarto mais desigual: o mais forte venceu"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1208
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1223
 #, elixir-autogen, elixir-format
 msgid "Players above 1000 count %{weight}% more"
 msgstr "Jogadores acima de 1000 contam %{weight}% a mais"
@@ -24742,7 +24742,7 @@ msgstr "O balanceamento refeito sobre partidas de Guerra passadas com 60+ jogado
 msgid "The same matches read by different ways of measuring a team. The most uneven quarter is the 25% of matches each measure reads as furthest apart: the better measure finds more of the stomps and fast matches there."
 msgstr "As mesmas partidas lidas por formas diferentes de medir um time. O quarto mais desigual são os 25% das partidas que cada medida vê como mais distantes: a melhor medida encontra ali mais atropelos e partidas rápidas."
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1190
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1205
 #, elixir-autogen, elixir-format
 msgid "Two in a row"
 msgstr "Duas seguidas"
@@ -24757,7 +24757,7 @@ msgstr "Formas de decidir"
 msgid "Which measure predicts best?"
 msgstr "Qual medida prevê melhor?"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1107
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1117
 #, elixir-autogen, elixir-format
 msgid "With players above 1000 counting more, the gaps grow: the last column is the trigger that flags as many matches as yours does on the average."
 msgstr "Com os jogadores acima de 1000 contando mais, as diferenças crescem: a última coluna é o gatilho que marca tantas partidas quanto o seu marca na média."
@@ -24769,7 +24769,7 @@ msgstr "Com os jogadores acima de 1000 contando mais, as diferenças crescem: a 
 msgid "against the same hour"
 msgstr "contra o mesmo horário"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1197
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1212
 #, elixir-autogen, elixir-format
 msgid "the same group won the last two, dominant"
 msgstr "o mesmo grupo venceu as duas últimas, dominando"
@@ -24789,12 +24789,12 @@ msgstr "Diferença grande (pontos)"
 msgid "For the rule \"Previous or big gap\"."
 msgstr "Para a regra \"Anterior ou diferença grande\"."
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1193
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1208
 #, elixir-autogen, elixir-format
 msgid "Previous or big gap"
 msgstr "Anterior ou diferença grande"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1349
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1368
 #, elixir-autogen, elixir-format
 msgid "Unbalanced, no plan"
 msgstr "Desequilibrado, sem plano"
@@ -24809,7 +24809,32 @@ msgstr "Sejam quais forem os abates e pontos. 0 desliga."
 msgid "With a plan"
 msgstr "Com plano"
 
-#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1200
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1215
 #, elixir-autogen, elixir-format
 msgid "a dominant group, or very far apart"
 msgstr "um grupo dominante, ou muito distantes"
+
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1225
+#, elixir-autogen, elixir-format
+msgid "Average rating, warmup teams"
+msgstr "Nota média, times da preparação"
+
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1122
+#, elixir-autogen, elixir-format
+msgid "The first five read the teams as they finished. The last three read only the players there when the warmup ended, as the balance decides. The win rating learns from each player's part in each match: the score when they joined, how long they stayed and the side the map favours count; kills and points do not. It only learns from matches that ended before, so it is never flattered by the result it predicts."
+msgstr "As cinco primeiras leem os times como terminaram. As três últimas leem só os jogadores que estavam no servidor quando a preparação acabou, como o balanceamento decide. A nota de vitória aprende com a participação de cada jogador em cada partida: contam o placar quando ele entrou, quanto tempo ficou e o lado que o mapa favorece; abates e pontos não contam. Ela só aprende com partidas que terminaram antes, então nunca é favorecida pelo resultado que tenta prever."
+
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1226
+#, elixir-autogen, elixir-format
+msgid "The side the map favours"
+msgstr "O lado que o mapa favorece"
+
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1227
+#, elixir-autogen, elixir-format
+msgid "Win rating by situation, warmup teams"
+msgstr "Nota de vitória por situação, times da preparação"
+
+#: lib/hll_conditional_actions_web/live/balance_live/index.ex:1101
+#, elixir-autogen, elixir-format
+msgid "read %{count} of %{total} matches"
+msgstr "leu %{count} de %{total} partidas"
