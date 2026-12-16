@@ -96,6 +96,29 @@ defmodule HllConditionalActionsWeb.BalanceLiveTest do
     assert has_element?(view, "#balance-simulator")
   end
 
+  test "the simulator's settings are saved, and the tab opens on them", %{conn: conn} do
+    server = server_fixture(%{name: "EU #1"})
+
+    {:ok, view, _html} = live(conn, ~p"/balance?tab=simulator")
+    render_async(view)
+
+    view
+    |> form("#simulator-form", sim: %{stomp_minutes: "30", kills_ratio: "130", source: "live"})
+    |> render_change()
+
+    view |> element("#simulator-save") |> render_click()
+
+    assert %{"stomp_minutes" => 30, "kills_ratio" => 130, "source" => "live"} =
+             Balance.get_settings(server.id).simulator
+
+    {:ok, view, _html} = live(conn, ~p"/balance?tab=simulator")
+    render_async(view)
+
+    assert has_element?(view, ~s(#simulator-form input[name="sim[stomp_minutes]"][value="30"]))
+    # The decision itself is unchanged.
+    assert Balance.get_settings(server.id).stomp_minutes == 0
+  end
+
   test "the report shows what stomps and maps cost", %{conn: conn} do
     server_fixture(%{name: "EU #1"})
 

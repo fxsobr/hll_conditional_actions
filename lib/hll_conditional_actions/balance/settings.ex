@@ -9,7 +9,9 @@ defmodule HllConditionalActions.Balance.Settings do
     * `"gap"` - the teams' average ratings are `trigger_gap` or more apart
     * `"previous"` - the match before had a dominant winner (at least
       `kills_ratio`% of the loser's kills or `points_ratio`% of its points)
-      and at least `together`% of those winners are on one side again
+      and at least `together`% of those winners are on one side again; with
+      `stomp_minutes` above 0, a 5-0 over in that many minutes or less is
+      dominant whatever the kills and points
     * `"both"` / `"either"` - both of those, or either
 
   And how the plan is made:
@@ -22,6 +24,9 @@ defmodule HllConditionalActions.Balance.Settings do
       stronger, so the plan breaks the group up
     * `cooldown_hours` - a player a plan moved is not moved again for so long
     * `webhook_id` - where each plan is posted on Discord, if anywhere
+
+  `simulator` keeps the simulator's settings saved for the server
+  (`Balance.save_simulator/2`); it does not change the decision.
   """
 
   use Ecto.Schema
@@ -46,6 +51,8 @@ defmodule HllConditionalActions.Balance.Settings do
     field :max_count_gap, :integer, default: 2
     field :partner_matches, :integer, default: 3
     field :cooldown_hours, :integer, default: 3
+    field :stomp_minutes, :integer, default: 0
+    field :simulator, :map
 
     timestamps(type: :utc_datetime)
   end
@@ -68,6 +75,7 @@ defmodule HllConditionalActions.Balance.Settings do
       :max_count_gap,
       :partner_matches,
       :cooldown_hours,
+      :stomp_minutes,
       :webhook_id
     ])
     |> validate_required([
@@ -80,7 +88,8 @@ defmodule HllConditionalActions.Balance.Settings do
       :max_moves,
       :max_count_gap,
       :partner_matches,
-      :cooldown_hours
+      :cooldown_hours,
+      :stomp_minutes
     ])
     |> validate_inclusion(:rule, @rules)
     |> validate_number(:trigger_gap, greater_than_or_equal_to: 5, less_than_or_equal_to: 200)
@@ -92,6 +101,7 @@ defmodule HllConditionalActions.Balance.Settings do
     |> validate_number(:max_count_gap, greater_than_or_equal_to: 0, less_than_or_equal_to: 6)
     |> validate_number(:partner_matches, greater_than_or_equal_to: 2, less_than_or_equal_to: 20)
     |> validate_number(:cooldown_hours, greater_than_or_equal_to: 0, less_than_or_equal_to: 48)
+    |> validate_number(:stomp_minutes, greater_than_or_equal_to: 0, less_than_or_equal_to: 60)
     |> foreign_key_constraint(:webhook_id)
   end
 end

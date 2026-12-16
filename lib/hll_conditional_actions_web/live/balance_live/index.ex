@@ -66,9 +66,14 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
 
     socket =
       cond do
-        tab == "simulator" and is_nil(socket.assigns.sim) -> simulate(socket)
-        tab == "report" and is_nil(socket.assigns.report) -> run_report(socket)
-        true -> socket
+        tab == "simulator" and is_nil(socket.assigns.sim) ->
+          socket |> load_sim_params() |> simulate()
+
+        tab == "report" and is_nil(socket.assigns.report) ->
+          run_report(socket)
+
+        true ->
+          socket
       end
 
     {:noreply, socket}
@@ -127,6 +132,24 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
 
   def handle_event("simulate", %{"sim" => params}, socket) do
     {:noreply, socket |> assign(:sim_params, Analysis.normalize(params)) |> simulate()}
+  end
+
+  def handle_event("sim_save", _params, socket) do
+    %{can_manage?: can?, server: server, sim_params: params, sim_rule: rule} = socket.assigns
+
+    if can? and server do
+      {:ok, _settings} =
+        Balance.save_simulator(server.id, Map.put(params, "rule", to_string(rule)))
+
+      {:noreply,
+       put_flash(
+         socket,
+         :info,
+         gettext("Simulator settings saved for %{server}.", server: server.name)
+       )}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_event("report", %{"days" => days}, socket) do
@@ -211,6 +234,24 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
     case Crcon.get_detailed_players(server) do
       {:ok, %{"players" => players}} when is_map(players) -> Balance.strength(server, players)
       _error -> nil
+    end
+  end
+
+  # The simulator opens on the settings saved for the server, if any.
+  defp load_sim_params(%{assigns: %{server: nil}} = socket), do: socket
+
+  defp load_sim_params(socket) do
+    case Balance.get_settings(socket.assigns.server.id).simulator do
+      %{} = saved ->
+        rule =
+          Enum.find(Analysis.rules(), socket.assigns.sim_rule, &(to_string(&1) == saved["rule"]))
+
+        socket
+        |> assign(:sim_params, Analysis.normalize(saved))
+        |> assign(:sim_rule, rule)
+
+      nil ->
+        socket
     end
   end
 
@@ -319,6 +360,8 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
         sim={@sim}
         loading?={@sim_loading?}
         rule={@sim_rule}
+        can_save?={@can_manage? and @server != nil}
+        server_name={@server && @server.name}
       />
 
       <div :if={@servers != [] and @tab == "overview"} class="flex flex-col gap-5">
@@ -482,6 +525,15 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
               min="100"
               max="400"
               label={gettext("... or winner's points (% of the loser's)")}
+              no_margin
+            />
+            <.input
+              field={@form[:stomp_minutes]}
+              type="number"
+              min="0"
+              max="60"
+              label={gettext("... or a 5-0 in up to (minutes)")}
+              help_text={gettext("Whatever the kills and points. 0 turns it off.")}
               no_margin
             />
             <.input
@@ -789,6 +841,8 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
   attr :sim, :map, default: nil
   attr :loading?, :boolean, default: false
   attr :rule, :atom, required: true
+  attr :can_save?, :boolean, default: false
+  attr :server_name, :string, default: nil
 
   defp simulator(assigns) do
     ~H"""
@@ -955,6 +1009,22 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
             no_margin
           />
         </.form>
+        <div :if={@can_save?} class="flex flex-wrap items-center justify-end gap-3">
+          <p class="text-xs text-muted">
+            {gettext(
+              "The simulator opens on these settings for %{server}. The decision is not changed.",
+              server: @server_name
+            )}
+          </p>
+          <.button
+            id="simulator-save"
+            type="button"
+            variant="outline"
+            phx-click="sim_save"
+            icon="hero-bookmark"
+            label={gettext("Save these settings")}
+          />
+        </div>
       </section>
 
       <div :if={@loading? and is_nil(@sim)} class="flex flex-col gap-3">
