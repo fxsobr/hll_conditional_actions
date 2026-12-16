@@ -35,7 +35,9 @@ defmodule HllConditionalActions.Balance.Analysis do
   more (`strength/2`): a team of a few stars and many beginners then reads
   stronger than a team of steady players with the same average, and the
   plans break the stars up. `prediction/2` compares how well each way of
-  measuring a team foresees the result.
+  measuring a team foresees the result - among them the win rating learned
+  from each player's part in each match (`Balance.WinRating`), read on the
+  players there when the warmup ended, as the balance would.
 
   A triggered match is planned the way the module plans
   (`Balance.Planner`), with A's winners counted `stack_bonus` points
@@ -52,13 +54,23 @@ defmodule HllConditionalActions.Balance.Analysis do
   alias HllConditionalActions.Balance.Partner
   alias HllConditionalActions.Balance.Plan
   alias HllConditionalActions.Balance.Planner
+  alias HllConditionalActions.Balance.WinRating
   alias HllConditionalActions.Players.MatchImport
   alias HllConditionalActions.Players.MatchStat
   alias HllConditionalActions.Repo
 
   @rules [:gap, :previous, :streak, :both, :either, :big_gap]
   # Ways of measuring a team, compared by `prediction/2`.
-  @measures [{:mean, 0}, {:top, 15}, {:weight, 50}, {:weight, 100}, {:weight, 200}]
+  @measures [
+    {:mean, 0},
+    {:top, 15},
+    {:weight, 50},
+    {:weight, 100},
+    {:weight, 200},
+    {:warmup, 0},
+    {:map, 0},
+    {:win, 0}
+  ]
   @buckets [{0, 10}, {10, 20}, {20, 35}, {35, 50}, {50, 70}, {70, nil}]
   # Under ten minutes played, a player says little about a team.
   @min_seconds 600
@@ -140,6 +152,7 @@ defmodule HllConditionalActions.Balance.Analysis do
         _history -> history_matches(server_ids, params["days"], game)
       end
 
+    matches = WinRating.attach(matches, server_ids)
     partners = partner_pairs(params["partner_matches"])
     replay(matches, partners, params)
   end
@@ -199,7 +212,12 @@ defmodule HllConditionalActions.Balance.Analysis do
   rating, the mean blended half and half with the mean of each side's 15
   best (Squad's TeamBalancer), and the mean with the players above 1000
   weighed 50, 100 and 200% more (Battlefield's AdKats counts its stars far
-  more than linearly).
+  more than linearly). Then three read on the players there when the warmup
+  ended, as the balance decides: the season rating (`:warmup`), the side
+  the map favours alone (`:map`), and the win rating with the map's lean
+  (`:win`, see `Balance.WinRating`). A measure that cannot read a match
+  (no timeline kept, a map with no lean) skips it; `:covered` says how many
+  it read.
 
   For each: how often the stronger side won; among the quarter of matches
   it reads as most uneven, how often the stronger side won and how many
@@ -218,7 +236,8 @@ defmodule HllConditionalActions.Balance.Analysis do
   defp predict({kind, value} = measure, matches, flagged, fast_total) do
     scored =
       matches
-      |> Enum.map(&{&1, measure_gap(measure, &1.players)})
+      |> Enum.map(&{&1, measure_gap(measure, &1)})
+      |> Enum.reject(&is_nil(elem(&1, 1)))
       |> Enum.sort_by(&abs(elem(&1, 1)), :desc)
 
     quarter = Enum.take(scored, div(length(scored) + 3, 4))
@@ -227,11 +246,12 @@ defmodule HllConditionalActions.Balance.Analysis do
     %{
       kind: kind,
       value: value,
+      covered: length(scored),
       favourite_won: share(decided(scored), &favourite_won?/1),
       top_won: share(decided(quarter), &favourite_won?/1),
       top_fast: if(quarter != [], do: fast_in_quarter / length(quarter)),
       fast_caught: if(fast_total > 0, do: fast_in_quarter / fast_total),
-      trigger: if(flagged > 0, do: scored |> Enum.at(flagged - 1) |> elem(1) |> abs() |> round())
+      trigger: trigger(scored, flagged)
     }
   end
 
@@ -240,9 +260,35 @@ defmodule HllConditionalActions.Balance.Analysis do
   defp favourite_won?({match, gap}),
     do: match.winner == if(gap >= 0, do: :allies, else: :axis)
 
-  defp measure_gap({:mean, _}, players), do: gap(players)
+  defp trigger(_scored, 0), do: nil
 
-  defp measure_gap({:top, n}, players) do
+  defp trigger(scored, flagged) do
+    case Enum.at(scored, flagged - 1) do
+      {_match, gap} -> gap |> abs() |> round()
+      nil -> nil
+    end
+  end
+
+  defp measure_gap({:warmup, _}, match) do
+    roster = for p <- Map.get(match, :warmup, []), is_number(p[:rating]), do: p
+
+    if Enum.any?(roster, &(&1.team == :allies)) and Enum.any?(roster, &(&1.team == :axis)),
+      do: gap(roster)
+  end
+
+  defp measure_gap({:map, _}, match) do
+    case Map.get(match, :map_gap) do
+      gap when is_number(gap) and abs(gap) >= 1 -> gap
+      _no_lean -> nil
+    end
+  end
+
+  defp measure_gap({:win, _}, match), do: Map.get(match, :win_gap)
+  defp measure_gap(measure, match), do: players_gap(measure, match.players)
+
+  defp players_gap({:mean, _}, players), do: gap(players)
+
+  defp players_gap({:top, n}, players) do
     top = fn team ->
       ratings = for p <- players, p.team == team, do: p.rating
       best = ratings |> Enum.sort(:desc) |> Enum.take(n)
@@ -252,7 +298,7 @@ defmodule HllConditionalActions.Balance.Analysis do
     (gap(players) + top.(:allies) - top.(:axis)) / 2
   end
 
-  defp measure_gap({:weight, weight}, players),
+  defp players_gap({:weight, weight}, players),
     do: gap(Enum.map(players, &%{&1 | rating: strength(&1.rating, weight)}))
 
   # ── Calibration ────────────────────────────────────────────────────────────
@@ -602,6 +648,8 @@ defmodule HllConditionalActions.Balance.Analysis do
         mode: "warfare",
         started_at: nil,
         ended_at: plan.ended_at,
+        decided_at: plan.started_at,
+        warmup: warmup_roster(plan.roster),
         minutes: minutes(plan),
         margin: margin(plan.allied_score, plan.axis_score),
         winner: winner(plan.allied_score, plan.axis_score),
@@ -620,6 +668,13 @@ defmodule HllConditionalActions.Balance.Analysis do
       }
     end)
     |> Enum.filter(&usable?/1)
+  end
+
+  # The players a plan read in the warmup, with the ratings they had then.
+  defp warmup_roster(roster) do
+    for p <- roster || [], side = team(p["team"]), side != nil, is_binary(p["id"]) do
+      %{id: p["id"], team: side, rating: p["rating"] || 1000}
+    end
   end
 
   defp usable?(%{ended_at: nil}), do: false

@@ -1093,6 +1093,16 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
                     >
                       {gettext("in use")}
                     </span>
+                    <span
+                      :if={m.covered < @sim.matches}
+                      id={"sim-measure-#{m.kind}-#{m.value}-covered"}
+                      class="block text-xs text-muted"
+                    >
+                      {gettext("read %{count} of %{total} matches",
+                        count: m.covered,
+                        total: @sim.matches
+                      )}
+                    </span>
                   </td>
                   <td class="py-2.5 pr-3">{pct(m.favourite_won)}</td>
                   <td class="py-2.5 pr-3">{pct(m.top_won)}</td>
@@ -1106,6 +1116,11 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
           <p class="text-xs text-muted">
             {gettext(
               "With players above 1000 counting more, the gaps grow: the last column is the trigger that flags as many matches as yours does on the average."
+            )}
+          </p>
+          <p class="text-xs text-muted">
+            {gettext(
+              "The first five read the teams as they finished. The last three read only the players there when the warmup ended, as the balance decides. The win rating learns from each player's part in each match: the score when they joined, how long they stayed and the side the map favours count; kills and points do not. It only learns from matches that ended before, so it is never flattered by the result it predicts."
             )}
           </p>
         </section>
@@ -1206,6 +1221,10 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
 
   defp measure_label(%{kind: :weight, value: w}),
     do: gettext("Players above 1000 count %{weight}% more", weight: w)
+
+  defp measure_label(%{kind: :warmup}), do: gettext("Average rating, warmup teams")
+  defp measure_label(%{kind: :map}), do: gettext("The side the map favours")
+  defp measure_label(%{kind: :win}), do: gettext("Win rating by situation, warmup teams")
 
   defp measure_in_use?(%{kind: :mean}, 0), do: true
   defp measure_in_use?(%{kind: :weight, value: w}, w), do: true

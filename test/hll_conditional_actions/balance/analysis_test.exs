@@ -162,6 +162,32 @@ defmodule HllConditionalActions.Balance.AnalysisTest do
     assert weighed.gap_after < weighed.gap_before
   end
 
+  test "the warmup measures read who was there when the warmup ended" do
+    # Even as the teams finished; at the warmup the allies had the stars,
+    # and the win rating and the map agree.
+    warmup = [
+      %{id: "a", team: :allies, rating: 1300},
+      %{id: "x", team: :axis, rating: 1000}
+    ]
+
+    read =
+      match("1", 0, 25, :allies, players(0, 0))
+      |> Map.merge(%{warmup: warmup, win_gap: 80.0, map_gap: 20.0})
+
+    unread =
+      match("2", 30, 80, :axis, players(0, 0))
+      |> Map.merge(%{warmup: [], win_gap: nil, map_gap: 0.4})
+
+    prediction = Analysis.prediction([read, unread], 35)
+    by = &Enum.find(prediction, fn m -> m.kind == &1 end)
+
+    assert %{covered: 2} = by.(:mean)
+    assert %{covered: 1, favourite_won: 1.0} = by.(:warmup)
+    assert %{covered: 1, favourite_won: 1.0} = by.(:win)
+    # A lean under a point is no lean.
+    assert %{covered: 1} = by.(:map)
+  end
+
   test "a fast 5-0 is dominant even with fewer kills, when asked" do
     # Match 1: the allies rush the sectors, 5-0 in 15 minutes with fewer
     # kills. The same group is axis in match 2.
