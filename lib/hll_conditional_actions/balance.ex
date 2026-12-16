@@ -902,9 +902,18 @@ defmodule HllConditionalActions.Balance do
   defp other(:allies), do: :axis
   defp other(:axis), do: :allies
 
+  # CRCON names a player with no squad "unassigned": that is no squad, or
+  # every squadless player of a side would be one unit too big to move.
   defp squad(nil), do: nil
-  defp squad(""), do: nil
-  defp squad(name) when is_binary(name), do: String.downcase(name)
+
+  defp squad(name) when is_binary(name) do
+    case name |> String.trim() |> String.downcase() do
+      "" -> nil
+      "unassigned" -> nil
+      squad -> squad
+    end
+  end
+
   defp squad(_other), do: nil
 
   defp commander?(player) do

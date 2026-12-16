@@ -264,6 +264,27 @@ defmodule HllConditionalActions.BalanceTest do
     end
   end
 
+  test "players CRCON calls unassigned are no squad, and can be moved", %{server: server} do
+    {:ok, _} =
+      Balance.save_settings(Balance.get_settings(server.id), %{
+        rule: "gap",
+        trigger_gap: 15,
+        max_moves: 6
+      })
+
+    # Nobody in a squad yet: CRCON says "Unassigned" for all of them.
+    players =
+      8
+      |> sides(ratings: %{"a" => 1300, "x" => 1000})
+      |> Map.new(fn {id, p} -> {id, Map.put(p, "unit_name", "Unassigned")} end)
+
+    plan = Balance.decide_warmup(server, players, %{}, now: at(0))
+
+    assert Enum.all?(plan.roster, &is_nil(&1["squad"]))
+    assert Plan.moved(plan) > 0
+    assert plan.gap_after < plan.gap
+  end
+
   test "a summary of the week", %{server: server} do
     {:ok, _} =
       Balance.save_settings(Balance.get_settings(server.id), %{rule: "gap", trigger_gap: 15})
