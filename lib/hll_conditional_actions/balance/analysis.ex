@@ -23,6 +23,13 @@ defmodule HllConditionalActions.Balance.Analysis do
       the match before it: two dominant wins in a row by the same players
       (the rule Squad's TeamBalancer uses)
     * `:both` and `:either` of `:gap` and `:previous`
+    * `:big_gap` - `:previous`, or the teams `big_gap` or more apart: the
+      dominant group, plus the first stomp of a run, which no previous match
+      announces
+
+  With `stomp_minutes` above 0, a 5-0 over in that many minutes or less is
+  dominant whatever the kills and points: a fast rush of the sectors can
+  win with fewer kills than the loser.
 
   With `strong_weight` above 0, every player above 1000 counts that much
   more (`strength/2`): a team of a few stars and many beginners then reads
@@ -49,7 +56,7 @@ defmodule HllConditionalActions.Balance.Analysis do
   alias HllConditionalActions.Players.MatchStat
   alias HllConditionalActions.Repo
 
-  @rules [:gap, :previous, :streak, :both, :either]
+  @rules [:gap, :previous, :streak, :both, :either, :big_gap]
   # Ways of measuring a team, compared by `prediction/2`.
   @measures [{:mean, 0}, {:top, 15}, {:weight, 50}, {:weight, 100}, {:weight, 200}]
   @buckets [{0, 10}, {10, 20}, {20, 35}, {35, 50}, {50, 70}, {70, nil}]
@@ -72,7 +79,9 @@ defmodule HllConditionalActions.Balance.Analysis do
     "together" => 85,
     "stack_bonus" => 30,
     "cooldown_hours" => 3,
-    "strong_weight" => 0
+    "strong_weight" => 0,
+    "stomp_minutes" => 0,
+    "big_gap" => 50
   }
 
   @doc "The rules compared, in display order."
@@ -108,7 +117,9 @@ defmodule HllConditionalActions.Balance.Analysis do
       "together" => int(params["together"], @defaults["together"], 50, 100),
       "stack_bonus" => int(params["stack_bonus"], @defaults["stack_bonus"], 0, 200),
       "cooldown_hours" => int(params["cooldown_hours"], @defaults["cooldown_hours"], 0, 48),
-      "strong_weight" => int(params["strong_weight"], @defaults["strong_weight"], 0, 300)
+      "strong_weight" => int(params["strong_weight"], @defaults["strong_weight"], 0, 300),
+      "stomp_minutes" => int(params["stomp_minutes"], @defaults["stomp_minutes"], 0, 60),
+      "big_gap" => int(params["big_gap"], @defaults["big_gap"], 10, 200)
     }
   end
 
@@ -335,7 +346,13 @@ defmodule HllConditionalActions.Balance.Analysis do
 
     fired =
       Map.new(@rules, fn rule ->
-        {rule, fires?(rule, abs(gap) >= params["trigger_gap"], stack != nil, match.streak?)}
+        {rule,
+         fires?(rule, %{
+           gap?: abs(gap) >= params["trigger_gap"],
+           big?: abs(gap) >= params["big_gap"],
+           previous?: stack != nil,
+           streak?: match.streak?
+         })}
       end)
 
     plans =
@@ -366,11 +383,12 @@ defmodule HllConditionalActions.Balance.Analysis do
      }, moved_at}
   end
 
-  defp fires?(:gap, gap?, _previous?, _streak?), do: gap?
-  defp fires?(:previous, _gap?, previous?, _streak?), do: previous?
-  defp fires?(:streak, _gap?, _previous?, streak?), do: streak?
-  defp fires?(:both, gap?, previous?, _streak?), do: gap? and previous?
-  defp fires?(:either, gap?, previous?, _streak?), do: gap? or previous?
+  defp fires?(:gap, t), do: t.gap?
+  defp fires?(:previous, t), do: t.previous?
+  defp fires?(:streak, t), do: t.streak?
+  defp fires?(:both, t), do: t.gap? and t.previous?
+  defp fires?(:either, t), do: t.gap? or t.previous?
+  defp fires?(:big_gap, t), do: t.big? or t.previous?
 
   # A's winners, when A was dominant and they are together in B.
   defp stack(%{previous: nil}, _params), do: nil
@@ -400,7 +418,14 @@ defmodule HllConditionalActions.Balance.Analysis do
 
     ratio = fn key -> totals.(winner, key) * 100 / max(totals.(loser, key), 1) end
 
-    ratio.(:kills) >= params["kills_ratio"] or ratio.(:points) >= params["points_ratio"]
+    fast_stomp?(match, params["stomp_minutes"]) or
+      ratio.(:kills) >= params["kills_ratio"] or ratio.(:points) >= params["points_ratio"]
+  end
+
+  defp fast_stomp?(_match, 0), do: false
+
+  defp fast_stomp?(match, minutes) do
+    Map.get(match, :margin) == 5 and is_number(match[:minutes]) and match.minutes <= minutes
   end
 
   defp stack_won?(match, stack), do: match.winner == stack.side
@@ -541,6 +566,7 @@ defmodule HllConditionalActions.Balance.Analysis do
       started_at: first.started_at,
       ended_at: import.ended_at || first.ended_at,
       minutes: minutes(first),
+      margin: margin(import.allied_score, import.axis_score),
       winner: winner(import.allied_score, import.axis_score),
       players: Enum.map(rows, &history_player(&1, ratings))
     }
@@ -553,7 +579,7 @@ defmodule HllConditionalActions.Balance.Analysis do
       id: row.id,
       name: row.name,
       team: team(row.team),
-      squad: row.squad,
+      squad: squad(row.squad),
       rating: Balance.effective_rating(r && r.rating, (r && r.matches) || 0),
       kills: row.kills || 0,
       points: row.points || 0
@@ -576,7 +602,8 @@ defmodule HllConditionalActions.Balance.Analysis do
         mode: "warfare",
         started_at: nil,
         ended_at: plan.ended_at,
-        minutes: nil,
+        minutes: minutes(plan),
+        margin: margin(plan.allied_score, plan.axis_score),
         winner: winner(plan.allied_score, plan.axis_score),
         players:
           Enum.map(if(plan.end_roster != [], do: plan.end_roster, else: plan.roster), fn p ->
@@ -584,7 +611,7 @@ defmodule HllConditionalActions.Balance.Analysis do
               id: p["id"],
               name: p["name"],
               team: team(p["team"]),
-              squad: p["squad"],
+              squad: squad(p["squad"]),
               rating: p["rating"] || 1000,
               kills: p["kills"] || 0,
               points: p["points"] || 0
@@ -653,6 +680,22 @@ defmodule HllConditionalActions.Balance.Analysis do
   end
 
   defp winner(_allied, _axis), do: nil
+
+  defp margin(allied, axis) when is_integer(allied) and is_integer(axis), do: abs(allied - axis)
+  defp margin(_allied, _axis), do: nil
+
+  # Plans recorded before 0.6.1 hold "unassigned" for a player with no squad.
+  defp squad(nil), do: nil
+
+  defp squad(name) when is_binary(name) do
+    case name |> String.trim() |> String.downcase() do
+      "" -> nil
+      "unassigned" -> nil
+      squad -> squad
+    end
+  end
+
+  defp squad(_other), do: nil
 
   defp team("allies"), do: :allies
   defp team("axis"), do: :axis

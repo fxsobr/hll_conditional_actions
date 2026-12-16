@@ -162,6 +162,41 @@ defmodule HllConditionalActions.Balance.AnalysisTest do
     assert weighed.gap_after < weighed.gap_before
   end
 
+  test "a fast 5-0 is dominant even with fewer kills, when asked" do
+    # Match 1: the allies rush the sectors, 5-0 in 15 minutes with fewer
+    # kills. The same group is axis in match 2.
+    swapped =
+      for i <- 1..32, into: %{} do
+        {{:axis, i}, "allies-#{i}"}
+      end
+      |> Map.merge(for i <- 1..32, into: %{}, do: {{:allies, i}, "axis-#{i}"})
+
+    first = match("1", 0, 15, :allies, players(0, 0, kills: {8, 10}))
+
+    matches = [
+      Map.put(first, :margin, 5),
+      match("2", 20, 40, :axis, players(0, 0, ids: swapped))
+    ]
+
+    assert Analysis.replay(matches, MapSet.new(), %{}).rules.previous.fired == 0
+
+    fast = Analysis.replay(matches, MapSet.new(), %{"stomp_minutes" => "30"})
+    assert fast.rules.previous.fired == 1
+  end
+
+  test "the big gap rule adds the matches far apart to the dominant ones" do
+    matches = [
+      match("1", 0, 25, :allies, players(16, 0)),
+      match("2", 100, 80, :axis, players(4, 0))
+    ]
+
+    result = Analysis.replay(matches, MapSet.new(), %{"big_gap" => "60"})
+
+    # 16 strong allies: 100 points apart; 4: 25.
+    assert result.rules.big_gap.fired == 1
+    assert result.rules.gap.fired == 1
+  end
+
   test "calibration counts how often the stronger side won" do
     matches = [
       match("1", 0, 25, :allies, players(16, 0)),

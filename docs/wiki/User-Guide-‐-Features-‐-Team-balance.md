@@ -62,6 +62,11 @@ Moving a squad has a cost the game imposes: a switched player lands with no
 squad (RCON cannot put anybody in one), and the leader has to make it again.
 That is why the plan prefers small groups and players with no squad.
 
+Players with no squad — CRCON calls them *unassigned*, and in the
+preparation they can be a third of the server — each move alone. (Before
+0.7.1 they were taken for one squad named "unassigned", too big to move,
+which left most plans with nobody to move.)
+
 ## The decision in the preparation
 
 Teams can only be switched in the **two minutes of preparation** of a
@@ -112,7 +117,7 @@ in two weeks.
 | --- | --- |
 | **Numbers** | Matches measured in the last 7 days, how many were unbalanced, the average gap and with the plans, and how often the stronger team won again |
 | **Right now** | Each server's teams with their average rating and the gap, read from CRCON |
-| **Match by match** | Every match: map, result, both teams' ratings, *Balanced* or *Would move N*, the rule that fired and whether the group won again; open one for the groups and players |
+| **Match by match** | Every match: map, result, both teams' ratings and whether the group won again. *Would move N* when the rule fired; *Unbalanced, no plan* when the teams were at least *Unbalanced from* apart but the rule did not fire; *Balanced* only under it. Open one for the groups and players |
 | **Settings** | Per server — see below |
 
 Viewing it takes `view_progression`; changing the settings,
@@ -121,7 +126,7 @@ Viewing it takes `view_progression`; changing the settings,
 ## The simulator
 
 **Community → Balance → Simulator** replays the balance over past matches
-with settings you pick, to choose them on evidence. It compares five ways of
+with settings you pick, to choose them on evidence. It compares six ways of
 deciding when a match gets a plan:
 
 | Rule | Acts when |
@@ -131,6 +136,11 @@ deciding when a match gets a plan:
 | **Two in a row** | *Previous match*, and that dominant group had already won the match before it: two dominant wins in a row by the same players (the rule of Squad's TeamBalancer). Acts less often, on surer cases |
 | **Both** | Both of the above |
 | **Either** | Either of the above |
+| **Previous or big gap** | *Previous match*, or the teams at least *Big gap* apart (50 points by default): the first stomp of a run, which no previous match announces |
+
+*A 5-0 in up to (minutes) is dominant* (0, off, by default; try 30) makes a
+fast 5-0 dominant whatever the kills and points: a rush of the sectors can
+win in 12 minutes with fewer kills than the loser.
 
 For each it shows how many matches it acts on, how many of the fast
 matches (over in 30 minutes) and of the **repeated stomps** (the previous

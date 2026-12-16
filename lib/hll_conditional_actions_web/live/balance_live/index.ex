@@ -188,6 +188,7 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
 
     socket
     |> assign(:plans, Balance.list_plans(ids, status: status, limit: 60))
+    |> assign(:triggers, Map.new(ids, &{&1, Balance.get_settings(&1).trigger_gap}))
     |> assign(:summary, Balance.summary(ids, 7))
     |> assign(:rated, Balance.rated_players())
   end
@@ -388,7 +389,7 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
                 name="status"
                 label={gettext("Show")}
                 value={@filter}
-                options={[{gettext("All"), "all"}, {gettext("Unbalanced"), "simulated"}]}
+                options={[{gettext("All"), "all"}, {gettext("With a plan"), "simulated"}]}
               />
             </form>
           </header>
@@ -405,7 +406,7 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
 
           <ul id="balance-plan-list" class="flex flex-col gap-1">
             <li :for={plan <- @plans} id={"plan-#{plan.id}"}>
-              <.plan_row plan={plan} />
+              <.plan_row plan={plan} trigger={@triggers[plan.server_id]} />
             </li>
           </ul>
         </section>
@@ -902,6 +903,28 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
             no_margin
           />
           <.input
+            name="sim[stomp_minutes]"
+            type="number"
+            min="0"
+            max="60"
+            value={@params["stomp_minutes"]}
+            label={gettext("A 5-0 in up to (minutes) is dominant")}
+            help_text={gettext("Whatever the kills and points. 0 turns it off.")}
+            phx-debounce="400"
+            no_margin
+          />
+          <.input
+            name="sim[big_gap]"
+            type="number"
+            min="10"
+            max="200"
+            value={@params["big_gap"]}
+            label={gettext("Big gap (points)")}
+            help_text={gettext("For the rule \"Previous or big gap\".")}
+            phx-debounce="400"
+            no_margin
+          />
+          <.input
             name="sim[strong_weight]"
             type="number"
             min="0"
@@ -1167,12 +1190,14 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
   defp rule_label(:streak), do: gettext("Two in a row")
   defp rule_label(:both), do: gettext("Both")
   defp rule_label(:either), do: gettext("Either")
+  defp rule_label(:big_gap), do: gettext("Previous or big gap")
 
   defp rule_hint(:gap), do: gettext("the teams are far apart")
   defp rule_hint(:previous), do: gettext("a dominant group is together again")
   defp rule_hint(:streak), do: gettext("the same group won the last two, dominant")
   defp rule_hint(:both), do: gettext("far apart and a dominant group")
   defp rule_hint(:either), do: gettext("far apart or a dominant group")
+  defp rule_hint(:big_gap), do: gettext("a dominant group, or very far apart")
 
   defp measure_label(%{kind: :mean}), do: gettext("Average rating")
 
@@ -1231,6 +1256,7 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
   end
 
   attr :plan, Plan, required: true
+  attr :trigger, :integer, default: nil
 
   defp plan_row(assigns) do
     ~H"""
@@ -1250,11 +1276,8 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
           <span class="text-allies">{@plan.allies_rating}</span>
           × <span class="text-axis">{@plan.axis_rating}</span>
         </span>
-        <.pill
-          tone={if @plan.status == "simulated", do: "warning", else: "success"}
-          class="h-6 px-2.5 text-[0.6875rem]"
-        >
-          {status_label(@plan)}
+        <.pill tone={status_tone(@plan, @trigger)} class="h-6 px-2.5 text-[0.6875rem]">
+          {status_label(@plan, @trigger)}
         </.pill>
         <span
           :if={not is_nil(@plan.strong_won_again)}
@@ -1315,11 +1338,25 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
 
   # ── Helpers ────────────────────────────────────────────────────────────────
 
-  defp status_label(%Plan{status: "simulated"} = plan),
+  defp status_label(%Plan{status: "simulated"} = plan, _trigger),
     do: ngettext("Would move %{count}", "Would move %{count}", Plan.moved(plan))
 
-  defp status_label(%Plan{status: "measured"}), do: gettext("End only")
-  defp status_label(_plan), do: gettext("Balanced")
+  defp status_label(%Plan{status: "measured"}, _trigger), do: gettext("End only")
+
+  # No plan does not mean even teams: the rule may simply not have fired.
+  defp status_label(plan, trigger) do
+    if uneven?(plan, trigger),
+      do: gettext("Unbalanced, no plan"),
+      else: gettext("Balanced")
+  end
+
+  defp status_tone(%Plan{status: "simulated"}, _trigger), do: "warning"
+  defp status_tone(%Plan{status: "measured"}, _trigger), do: "neutral"
+
+  defp status_tone(plan, trigger),
+    do: if(uneven?(plan, trigger), do: "error", else: "success")
+
+  defp uneven?(plan, trigger), do: (plan.gap || 0) >= (trigger || 35)
 
   defp team_label("allies"), do: gettext("Allies")
   defp team_label(_axis), do: gettext("Axis")

@@ -55,6 +55,25 @@ defmodule HllConditionalActionsWeb.BalanceLiveTest do
     assert Balance.get_settings(server.id).trigger_gap == 25
   end
 
+  test "a match far apart without a plan is not called balanced", %{conn: conn} do
+    server = server_fixture(%{name: "EU #1"})
+    Repo.insert!(%PlayerRating{game: "hll", player_id: "a1", rating: 1300, matches: 20})
+
+    players = %{
+      "a1" => %{"player_id" => "a1", "name" => "Ana", "team" => "allies", "unit_name" => "able"},
+      "x1" => %{"player_id" => "x1", "name" => "Xu", "team" => "axis", "unit_name" => "able"}
+    }
+
+    # The default rule wants a dominant previous match: none here.
+    plan = Balance.decide_warmup(server, players, %{})
+    assert plan.status == "balanced" and plan.gap >= 35
+
+    {:ok, view, _html} = live(conn, ~p"/balance")
+
+    assert has_element?(view, "#plan-#{plan.id}", "Unbalanced, no plan")
+    refute has_element?(view, "#plan-#{plan.id}", "Balanced")
+  end
+
   test "without a server running it, the page sends to the marketplace", %{conn: conn} do
     server_fixture(%{features: [:rules]})
     assert {:error, {:redirect, %{flash: %{"error" => error}}}} = live(conn, ~p"/balance")
