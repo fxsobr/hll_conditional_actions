@@ -10,6 +10,8 @@ defmodule HllConditionalActions.GeofencesTest do
   alias HllConditionalActions.Geofences.Event
   alias HllConditionalActions.Geofences.Fence
   alias HllConditionalActions.Geofences.Watcher
+
+  doctest HllConditionalActions.Geofences.Live
   alias HllConditionalActions.Rules.Action
 
   setup :set_req_test_to_shared

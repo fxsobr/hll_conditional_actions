@@ -21,6 +21,7 @@ defmodule HllConditionalActions.Geofences.Watcher do
   alias HllConditionalActions.Geofences
   alias HllConditionalActions.Geofences.Enforcer
   alias HllConditionalActions.Geofences.Fence
+  alias HllConditionalActions.Geofences.Live
   alias HllConditionalActions.Servers.Server
 
   @registry HllConditionalActions.Runtime.Registry
@@ -140,10 +141,8 @@ defmodule HllConditionalActions.Geofences.Watcher do
   defp read_layer(state, now), do: fetch_layer(state, now)
 
   defp fetch_layer(state, now) do
-    case Crcon.get_gamestate(state.server) do
-      {:ok, gamestate} ->
-        layer_id = get_in(gamestate, ["current_map", "id"])
-
+    case Live.layer(state.server) do
+      {:ok, layer_id} ->
         state =
           if layer_id == state.layer_id,
             do: state,
@@ -158,52 +157,11 @@ defmodule HllConditionalActions.Geofences.Watcher do
         {:ok, %{state | layer_read_at: now}}
 
       {:error, error} ->
-        {:error, Exception.message(error)}
+        {:error, error}
     end
   end
 
-  defp read_players(server) do
-    case Crcon.get_detailed_players(server) do
-      {:ok, %{"players" => players}} when is_map(players) ->
-        {:ok, players |> Map.values() |> Enum.map(&player/1)}
-
-      {:ok, _other} ->
-        {:ok, []}
-
-      {:error, error} ->
-        {:error, Exception.message(error)}
-    end
-  end
-
-  defp player(raw) do
-    %{
-      id: raw["player_id"],
-      name: raw["name"],
-      team: team(raw["team"]),
-      position: position(raw["world_position"]),
-      is_vip: raw["is_vip"] == true,
-      flags: flags(raw["profile"])
-    }
-  end
-
-  defp team("allies"), do: :allies
-  defp team("axis"), do: :axis
-  defp team(_other), do: nil
-
-  defp position(%{"x" => x, "y" => y} = p) when is_number(x) and is_number(y),
-    do: {x, y, p["z"] || 0}
-
-  defp position(_other), do: nil
-
-  defp flags(%{"flags" => flags}) when is_list(flags) do
-    Enum.flat_map(flags, fn
-      %{"flag" => flag} -> [flag]
-      flag when is_binary(flag) -> [flag]
-      _other -> []
-    end)
-  end
-
-  defp flags(_profile), do: []
+  defp read_players(server), do: Live.players(server)
 
   defp enforce(state, active, players, now) do
     {state, areas} = resolve(state, active)
@@ -220,16 +178,12 @@ defmodule HllConditionalActions.Geofences.Watcher do
       active: length(active),
       layer: state.layer_id,
       known_layer?: state.layer != nil,
-      players: Enum.count(players, &placed?/1),
+      players: Enum.count(players, &Live.placed?/1),
       inside: length(Enforcer.inside(enforcer)),
       unavailable: unavailable,
       dry_run: state.settings.dry_run
     })
   end
-
-  # A player on the spawn screen reads as the origin.
-  defp placed?(%{position: {x, y, _z}}), do: x != 0 or y != 0
-  defp placed?(_player), do: false
 
   # Resolved once per layer and area, for each side.
   defp resolve(state, active) do

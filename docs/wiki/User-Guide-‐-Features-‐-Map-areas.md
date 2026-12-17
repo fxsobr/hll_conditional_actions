@@ -10,6 +10,7 @@
 
 - [What it does](#what-it-does)
 - [Drawing an area](#drawing-an-area)
+- [The map](#the-map)
 - [When an area is on](#when-an-area-is-on)
 - [What happens to a player inside](#what-happens-to-a-player-inside)
 - [Test mode and the event log](#test-mode-and-the-event-log)
@@ -43,9 +44,9 @@ The simple fields cover one zone:
   layout: 7 8 9 on top, 1 2 3 at the bottom).
 - **Only on these maps** and **Game mode**: leave empty to apply everywhere.
 
-Sectors and cells add up. For several zones, or rectangles in world
-coordinates (centimetres, x to the right, y down, centred on the map),
-use **Edit as JSON**:
+Sectors, cells and rectangles drawn on the map add up. For several
+zones, use **Edit as JSON**. Rectangles are in world coordinates
+(centimetres, x to the right, y down, centred on the map):
 
 ```json
 {
@@ -63,6 +64,32 @@ it. With no allow zone, the whole map is allowed.
 
 **Tolerance at the edges** lets players a little over a line: it grows
 allow zones and shrinks deny zones by that many centimetres.
+
+## The map
+
+The map shows the tactical map of a layer with the A–J × 1–10 grid and
+the sectors, numbered for the side picked in **Sectors counted for**.
+Areas to keep out of are red, areas to stay in green. Pick any map and
+mode: this only changes what is shown, not where the area applies. When
+the area is limited to some maps or a game mode, the map follows.
+
+While an area is being edited, the map is also where it is drawn:
+
+| Tool | Click | Drag |
+|---|---|---|
+| Cells | adds or takes out a cell, such as `E5` | |
+| Ninths of a cell | adds or takes out a ninth, such as `E5.7` | |
+| Sectors | adds or takes out a sector | |
+| Rectangle | removes the rectangle clicked | draws a rectangle |
+
+The fields beside the map follow every click, and the other way round.
+Nothing is saved until **Save**.
+
+**Show players live** reads every player's position every 3 seconds
+while the page is open: allies blue, axis red, and those in a forbidden
+area with a yellow ring. When the server is on another map, the page
+says so and offers to show it. Outside the editor the map shows every
+area that is on.
 
 ## When an area is on
 

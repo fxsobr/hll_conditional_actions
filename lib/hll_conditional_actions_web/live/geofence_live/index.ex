@@ -3,9 +3,10 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   Map areas (`HllConditionalActions.Geofences`): each server's areas, the
   watcher's status, test mode, and what the areas did or would have done.
 
-  An area is edited here with simple fields - one zone of sectors and grid
-  cells - or as the boundary's JSON when it is more than that. The map
-  editor comes later.
+  An area of one zone is edited with simple fields and on the map
+  (`GeofenceLive.MapCanvas`): clicks pick cells and sectors, a drag draws a
+  rectangle. Several zones are edited as the boundary's JSON. The map can
+  also show every player live, read from CRCON while the page is open.
   """
 
   use HllConditionalActionsWeb, :live_view
@@ -14,13 +15,22 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   alias HllConditionalActions.Accounts
   alias HllConditionalActions.Features
+  alias HllConditionalActions.Geofence
+  alias HllConditionalActions.Geofence.Boundary
+  alias HllConditionalActions.Geofence.Grid
   alias HllConditionalActions.Geofence.Maps
+  alias HllConditionalActions.Geofence.Rect
   alias HllConditionalActions.Geofences
   alias HllConditionalActions.Geofences.Fence
+  alias HllConditionalActions.Geofences.Live
   alias HllConditionalActions.Rules.Exemptions
   alias HllConditionalActions.Servers
 
+  import HllConditionalActionsWeb.GeofenceLive.MapCanvas, only: [map_canvas: 1]
+
   @events 100
+  @tools ~w(cell ninth sector rect)
+  @live_ms 3_000
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
@@ -43,6 +53,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
      |> assign(:editing, nil)
      |> assign(:form, nil)
      |> assign(:simple?, true)
+     |> assign(zone: nil, fence_params: %{}, json_text: "", tool: "cell")
+     |> assign(preview_layer: "kursk_warfare", preview_team: :allies)
+     |> assign(live?: false, follow_live?: false, polling?: false, live: nil)
      |> stream(:events, [])}
   end
 
@@ -60,7 +73,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         |> assign(:server, server)
         |> assign(:editing, nil)
         |> assign(:form, nil)
+        |> assign(live?: false, live: nil)
         |> load()
+        |> then(&assign(&1, :preview_layer, default_layer(&1.assigns.status)))
         |> stream(:events, Geofences.list_events(server.id, limit: @events), reset: true)
       else
         assign(socket, :server, server)
@@ -118,18 +133,13 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   def handle_event("cancel", _params, socket),
     do: {:noreply, assign(socket, editing: nil, form: nil)}
 
-  def handle_event("validate", %{"fence" => params}, socket) do
-    changeset =
-      socket.assigns.editing
-      |> Geofences.change_fence(attrs(params, socket.assigns.simple?))
-      |> Map.put(:action, :validate)
-
-    {:noreply, assign(socket, :form, to_form(changeset, as: :fence))}
-  end
+  def handle_event("validate", %{"fence" => params}, socket),
+    do: {:noreply, socket |> take_params(params) |> rebuild(:validate)}
 
   def handle_event("save", %{"fence" => params}, socket) do
     if socket.assigns.can_manage? do
-      attrs = attrs(params, socket.assigns.simple?)
+      socket = take_params(socket, params)
+      attrs = fence_attrs(socket.assigns)
       fence = socket.assigns.editing
 
       result =
@@ -153,7 +163,11 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     end
   end
 
-  def handle_event("as_json", _params, socket), do: {:noreply, assign(socket, :simple?, false)}
+  def handle_event("as_json", _params, socket) do
+    %{zone: zone, fence_params: params, editing: fence} = socket.assigns
+    json = zone |> zone_boundary(params["key"] || fence.key) |> Jason.encode!(pretty: true)
+    {:noreply, socket |> assign(simple?: false, json_text: json) |> rebuild(nil)}
+  end
 
   def handle_event("delete", %{"id" => id}, socket) do
     with true <- socket.assigns.can_manage?,
@@ -205,6 +219,75 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   def handle_event("refresh_status", _params, socket), do: {:noreply, load(socket)}
 
+  # ── The map ──
+
+  def handle_event("preview", %{"preview" => preview}, socket) do
+    layer = if Maps.layer(:hll, preview["layer"]), do: preview["layer"]
+    team = if preview["team"] == "axis", do: :axis, else: :allies
+
+    {:noreply,
+     assign(socket,
+       preview_layer: layer || socket.assigns.preview_layer,
+       preview_team: team
+     )}
+  end
+
+  def handle_event("follow_live", _params, socket) do
+    case socket.assigns.live do
+      %{layer: layer} when is_binary(layer) ->
+        if Maps.layer(:hll, layer),
+          do: {:noreply, assign(socket, :preview_layer, layer)},
+          else: {:noreply, socket}
+
+      _other ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("tool", %{"tool" => tool}, socket) when tool in @tools,
+    do: {:noreply, assign(socket, :tool, tool)}
+
+  def handle_event("live", _params, socket) do
+    live? = !socket.assigns.live?
+    if live? and connected?(socket), do: send(self(), :poll_live)
+    {:noreply, assign(socket, live?: live?, follow_live?: live?)}
+  end
+
+  def handle_event("map_click", %{"x" => x, "y" => y}, socket) do
+    if map_editable?(socket.assigns) do
+      {:noreply, socket |> update_zone(&click(&1, socket.assigns, {x, y})) |> rebuild(:validate)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("map_rect", %{"x0" => x0, "y0" => y0, "x1" => x1, "y1" => y1}, socket) do
+    if map_editable?(socket.assigns) do
+      half = preview_layer(socket.assigns).side_cm / 2
+      clamp = &(&1 |> max(-half) |> min(half) |> round())
+      rect = [clamp.(min(x0, x1)), clamp.(min(y0, y1)), clamp.(max(x0, x1)), clamp.(max(y0, y1))]
+
+      socket =
+        if Enum.at(rect, 2) > Enum.at(rect, 0) and Enum.at(rect, 3) > Enum.at(rect, 1),
+          do: socket |> update_zone(&%{&1 | rects: &1.rects ++ [rect]}) |> rebuild(:validate),
+          else: socket
+
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("remove_rect", %{"index" => index}, socket) do
+    with true <- socket.assigns.can_manage?,
+         {i, ""} <- Integer.parse(index) do
+      {:noreply,
+       socket |> update_zone(&%{&1 | rects: List.delete_at(&1.rects, i)}) |> rebuild(:validate)}
+    else
+      _other -> {:noreply, socket}
+    end
+  end
+
   @impl Phoenix.LiveView
   def handle_info({:geofence_event, event}, socket),
     do: {:noreply, stream_insert(socket, :events, event, at: 0, limit: @events)}
@@ -222,64 +305,97 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
      |> assign(:now, DateTime.utc_now())}
   end
 
+  def handle_info(
+        :poll_live,
+        %{assigns: %{live?: true, polling?: false, server: server}} = socket
+      )
+      when not is_nil(server) do
+    {:noreply,
+     socket
+     |> assign(:polling?, true)
+     |> start_async(:live, fn -> read_live(server) end)}
+  end
+
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  @impl Phoenix.LiveView
+  def handle_async(:live, result, socket) do
+    live =
+      case result do
+        {:ok, live} -> live
+        {:exit, reason} -> %{layer: nil, players: [], error: inspect(reason)}
+      end
+
+    if socket.assigns.live?, do: Process.send_after(self(), :poll_live, @live_ms)
+
+    socket =
+      if socket.assigns.follow_live? and Maps.layer(:hll, live.layer),
+        do: assign(socket, preview_layer: live.layer, follow_live?: false),
+        else: socket
+
+    {:noreply, assign(socket, live: live, polling?: false)}
+  end
+
+  defp read_live(server) do
+    with {:ok, layer} <- Live.layer(server),
+         {:ok, players} <- Live.players(server) do
+      %{layer: layer, players: Enum.filter(players, &Live.placed?/1), error: nil}
+    else
+      {:error, error} -> %{layer: nil, players: [], error: error}
+    end
+  end
 
   # ── Form ───────────────────────────────────────────────────────────────────
 
   defp edit(socket, fence) do
+    zone = zone_from_boundary(fence.boundary)
+
     socket
     |> assign(:editing, fence)
+    |> assign(:fence_params, %{})
+    |> assign(:zone, zone)
     |> assign(:simple?, simple?(fence.boundary))
-    |> assign(:form, to_form(Geofences.change_fence(fence), as: :fence))
+    |> assign(:json_text, Jason.encode!(fence.boundary || %{}, pretty: true))
+    |> follow_scope()
+    |> rebuild(nil)
   end
 
-  # One zone of sectors and cells fits the simple fields; anything else is
-  # edited as JSON.
-  defp simple?(%{"zones" => [zone]}), do: (zone["rects"] || []) == []
+  defp rebuild(socket, action) do
+    changeset = Geofences.change_fence(socket.assigns.editing, fence_attrs(socket.assigns))
+    changeset = if action, do: Map.put(changeset, :action, action), else: changeset
+    assign(socket, :form, to_form(changeset, as: :fence))
+  end
+
+  defp fence_attrs(%{simple?: true} = assigns) do
+    key = assigns.fence_params["key"] || assigns.editing.key
+    Map.put(assigns.fence_params, "boundary", zone_boundary(assigns.zone, key))
+  end
+
+  defp fence_attrs(assigns), do: Map.put(assigns.fence_params, "boundary", assigns.json_text)
+
+  defp take_params(socket, params) do
+    socket = assign(socket, :fence_params, Map.drop(params, ["zone", "boundary_json"]))
+
+    cond do
+      is_map(params["zone"]) ->
+        socket |> update_zone(&zone_from_params(params["zone"], &1)) |> follow_scope()
+
+      is_binary(params["boundary_json"]) ->
+        assign(socket, :json_text, params["boundary_json"])
+
+      true ->
+        socket
+    end
+  end
+
+  defp update_zone(socket, fun), do: assign(socket, :zone, fun.(socket.assigns.zone))
+
+  # One zone fits the simple fields; several are edited as JSON.
+  defp simple?(%{"zones" => [_zone]}), do: true
   defp simple?(_boundary), do: false
 
-  defp attrs(params, true) do
-    zone = params["zone"] || %{}
-
-    boundary = %{
-      "id" => blank_to(params["key"], "area"),
-      "game_modes" => List.wrap(blank_list(zone["game_mode"])),
-      "maps" => zone |> Map.get("maps", []) |> List.wrap() |> Enum.reject(&(&1 == "")),
-      "zones" => [
-        %{
-          "id" => "area",
-          "mode" => zone["mode"] || "deny",
-          "sectors" => zone |> Map.get("sectors", []) |> List.wrap() |> Enum.reject(&(&1 == "")),
-          "cells" => split(zone["cells"])
-        }
-      ]
-    }
-
-    params |> Map.drop(["zone", "boundary_json"]) |> Map.put("boundary", boundary)
-  end
-
-  defp attrs(params, false) do
-    params |> Map.drop(["zone", "boundary_json"]) |> Map.put("boundary", params["boundary_json"])
-  end
-
-  defp blank_to(value, default) when value in [nil, ""], do: default
-  defp blank_to(value, _default), do: value
-
-  defp blank_list(value) when value in [nil, ""], do: []
-  defp blank_list(value), do: value
-
-  defp split(nil), do: []
-
-  defp split(text),
-    do: text |> String.split(~r/[\s,;]+/, trim: true)
-
-  # The zone the simple fields show, from what the form holds now.
-  defp zone_of(form) do
-    boundary =
-      case Ecto.Changeset.get_field(form.source, :boundary) do
-        %{} = b -> b
-        _other -> %{}
-      end
+  defp zone_from_boundary(boundary) do
+    boundary = boundary || %{}
 
     zone =
       case boundary["zones"] do
@@ -288,22 +404,257 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
       end
 
     %{
-      mode: Map.get(zone, "mode", "deny"),
+      mode: Map.get(zone, "mode") || "deny",
       sectors: zone |> list("sectors") |> Enum.map(&to_string/1),
       cells: zone |> list("cells") |> Enum.join(", "),
+      rects: zone |> list("rects") |> Enum.map(fn r -> Enum.map(r, &round/1) end),
       maps: list(boundary, "maps"),
       game_mode: boundary |> list("game_modes") |> List.first("")
     }
   end
 
+  defp zone_from_params(params, zone) do
+    %{
+      mode: params["mode"] || zone.mode,
+      sectors: params |> Map.get("sectors", []) |> List.wrap() |> Enum.reject(&(&1 == "")),
+      cells: params["cells"] || "",
+      rects: decode_rects(params["rects"], zone.rects),
+      maps: params |> Map.get("maps", []) |> List.wrap() |> Enum.reject(&(&1 == "")),
+      game_mode: params["game_mode"] || ""
+    }
+  end
+
+  defp decode_rects(json, fallback) when is_binary(json) do
+    case Jason.decode(json) do
+      {:ok, rects} when is_list(rects) -> rects
+      _other -> fallback
+    end
+  end
+
+  defp decode_rects(_json, fallback), do: fallback
+
+  defp zone_boundary(zone, key) do
+    %{
+      "id" => blank_to(key, "area"),
+      "game_modes" => if(zone.game_mode == "", do: [], else: [zone.game_mode]),
+      "maps" => zone.maps,
+      "zones" => [
+        %{
+          "id" => "area",
+          "mode" => zone.mode,
+          "sectors" => zone.sectors,
+          "cells" => split(zone.cells),
+          "rects" => zone.rects
+        }
+      ]
+    }
+  end
+
   defp list(map, key), do: Map.get(map, key) || []
 
-  defp boundary_json(form) do
-    case form.params["boundary_json"] || Ecto.Changeset.get_field(form.source, :boundary) do
-      text when is_binary(text) -> text
-      %{} = map -> Jason.encode!(map, pretty: true)
-      _other -> ""
+  defp blank_to(value, default) when value in [nil, ""], do: default
+  defp blank_to(value, _default), do: value
+
+  defp split(text), do: String.split(text || "", ~r/[\s,;]+/, trim: true)
+
+  # The map follows the maps and game mode the area is limited to.
+  defp follow_scope(%{assigns: %{zone: zone}} = socket) do
+    layer = preview_layer(socket.assigns)
+
+    fits? =
+      (zone.maps == [] or layer.map in zone.maps) and
+        (zone.game_mode == "" or layer.mode == zone.game_mode)
+
+    if fits? do
+      socket
+    else
+      map = List.first(zone.maps) || layer.map
+      assign(socket, :preview_layer, first_layer(map, zone.game_mode).id)
     end
+  end
+
+  defp first_layer(map, mode) do
+    candidates =
+      Enum.filter(Maps.layers(:hll), &(&1.map == map and (mode == "" or &1.mode == mode)))
+
+    Enum.find(candidates, &(&1.id == "#{map}_warfare")) || List.first(candidates) ||
+      Maps.layer(:hll, "#{map}_warfare") || hd(Maps.layers(:hll))
+  end
+
+  # ── Map clicks ──
+
+  defp map_editable?(assigns),
+    do: assigns.can_manage? and assigns.editing != nil and assigns.simple?
+
+  defp click(zone, assigns, point) do
+    layer = preview_layer(assigns)
+    point = {point |> elem(0) |> num(), point |> elem(1) |> num()}
+
+    case assigns.tool do
+      "cell" -> toggle_cell(zone, layer, point, false)
+      "ninth" -> toggle_cell(zone, layer, point, true)
+      "sector" -> toggle_sector(zone, layer, assigns.preview_team, point)
+      "rect" -> remove_rect_at(zone, point)
+    end
+  end
+
+  defp num(value) when is_number(value), do: value
+  defp num(_value), do: 0
+
+  defp toggle_cell(zone, layer, point, ninth?) do
+    case Grid.cell_at(layer, point) do
+      nil ->
+        zone
+
+      cell ->
+        cell = if ninth?, do: cell, else: cell |> String.split(".") |> hd()
+        cells = zone.cells |> split() |> Enum.map(&String.upcase/1)
+
+        cells =
+          if cell in cells, do: List.delete(cells, cell), else: cells ++ [cell]
+
+        %{zone | cells: Enum.join(cells, ", ")}
+    end
+  end
+
+  defp toggle_sector(zone, layer, team, point) do
+    case layer
+         |> Geofence.sectors_from_home(team)
+         |> Enum.find_index(&Rect.contains?(&1.bounds, point)) do
+      nil ->
+        zone
+
+      index ->
+        n = to_string(index + 1)
+
+        sectors =
+          if n in zone.sectors, do: List.delete(zone.sectors, n), else: zone.sectors ++ [n]
+
+        %{zone | sectors: Enum.sort(sectors)}
+    end
+  end
+
+  defp remove_rect_at(zone, point) do
+    case Enum.find_index(zone.rects, &Rect.contains?(Rect.from_list(&1), point)) do
+      nil -> zone
+      i -> %{zone | rects: List.delete_at(zone.rects, i)}
+    end
+  end
+
+  # ── What the map shows ──
+
+  defp preview_layer(assigns), do: Maps.layer(:hll, assigns.preview_layer)
+
+  defp default_layer(status) do
+    case status do
+      %{layer: id} when is_binary(id) -> if Maps.layer(:hll, id), do: id, else: "kursk_warfare"
+      _other -> "kursk_warfare"
+    end
+  end
+
+  # The areas drawn, and the ones each player is checked against: the area
+  # being edited, or every area that is on.
+  defp drawn_boundaries(%{editing: %Fence{}} = assigns) do
+    boundary =
+      if assigns.simple? do
+        zone = %{assigns.zone | cells: preview_cells(assigns.zone.cells)}
+        zone_boundary(zone, "preview")
+      else
+        case Jason.decode(assigns.json_text) do
+          {:ok, map} -> map
+          _other -> nil
+        end
+      end
+
+    teams = Ecto.Changeset.get_field(assigns.form.source, :teams)
+    tolerance = Ecto.Changeset.get_field(assigns.form.source, :tolerance_cm) || 0
+
+    case boundary && Boundary.cast(boundary) do
+      {:ok, b} -> [%{boundary: b, teams: teams, tolerance: tolerance}]
+      _other -> []
+    end
+  end
+
+  defp drawn_boundaries(assigns) do
+    for fence <- assigns.fences,
+        Fence.active?(fence, assigns.now),
+        boundary = Fence.boundary(fence),
+        do: %{boundary: boundary, teams: fence.teams, tolerance: fence.tolerance_cm}
+  end
+
+  defp preview_cells(cells), do: cells |> split() |> Enum.filter(&Grid.valid?/1) |> Enum.join(",")
+
+  defp map_view(assigns) do
+    layer = preview_layer(assigns)
+    drawn = drawn_boundaries(assigns)
+
+    resolved =
+      for area <- drawn,
+          do: Geofence.resolve(area.boundary, layer, assigns.preview_team)
+
+    zones = for {:ok, r} <- resolved, zone <- r.zones, do: zone
+    reasons = for {:unavailable, reason} <- resolved, do: reason
+
+    live = assigns.live
+
+    {players, other_layer} =
+      cond do
+        not assigns.live? or is_nil(live) -> {[], nil}
+        live.layer != layer.id -> {[], live.layer}
+        true -> {Enum.map(live.players, &mark(&1, checks(drawn, layer))), nil}
+      end
+
+    %{
+      layer: layer,
+      zones: zones,
+      reasons: Enum.uniq(reasons),
+      players: players,
+      other_layer: other_layer,
+      drawn?: drawn != []
+    }
+  end
+
+  # Each side's resolved areas, for the sides each area covers.
+  defp checks(drawn, layer) do
+    for team <- [:allies, :axis], into: %{} do
+      resolved =
+        for area <- drawn,
+            area.teams in ["both", to_string(team), nil],
+            {:ok, resolved} <- [Geofence.resolve(area.boundary, layer, team)],
+            do: {resolved, area.tolerance}
+
+      {team, resolved}
+    end
+  end
+
+  defp mark(player, checks) do
+    prohibited? =
+      Enum.any?(Map.get(checks, player.team, []), fn {resolved, tolerance} ->
+        Geofence.evaluate(resolved, player.position, tolerance_cm: tolerance).state == :prohibited
+      end)
+
+    Map.put(player, :prohibited?, prohibited?)
+  end
+
+  defp layer_options do
+    Maps.layers(:hll)
+    |> Enum.group_by(& &1.map_name)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(fn {name, layers} ->
+      {name,
+       layers
+       |> Enum.sort_by(& &1.id)
+       |> Enum.map(&{layer_label(&1), &1.id})}
+    end)
+  end
+
+  # "warfare night" for kursk_warfare_night or PHL_L_1944_Warfare_Night.
+  defp layer_label(layer) do
+    layer.id
+    |> String.downcase()
+    |> String.replace_prefix("#{layer.map}_", "")
+    |> String.replace(~r/^[a-z]{3}_[a-z]_[0-9]{4}_/, "")
+    |> String.replace("_", " ")
   end
 
   defp map_options do
@@ -315,6 +666,14 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   defp pick_server([], _id), do: nil
   defp pick_server(servers, id), do: Enum.find(servers, hd(servers), &(to_string(&1.id) == id))
+
+  defp reason_text(:not_this_layer),
+    do: gettext("The area does not apply on this map or mode.")
+
+  defp reason_text(:sector_out_of_range),
+    do: gettext("The area uses a sector this map does not have.")
+
+  defp reason_text(_reason), do: gettext("The area cannot be drawn on this map.")
 
   # ── Render ─────────────────────────────────────────────────────────────────
 
@@ -486,13 +845,35 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
           </ul>
         </section>
 
-        <.fence_form
-          :if={@form}
-          form={@form}
-          simple?={@simple?}
-          maps={@maps}
-          zone={zone_of(@form)}
-          boundary_json={boundary_json(@form)}
+        <div :if={@form} id="geofence-editor" class="grid items-start gap-5 xl:grid-cols-2">
+          <.map_panel
+            id="geofence-editor-map"
+            view={map_view(assigns)}
+            team={@preview_team}
+            tool={map_editable?(assigns) && @tool}
+            live?={@live?}
+            live={@live}
+            json?={!@simple?}
+          />
+          <.fence_form
+            form={@form}
+            simple?={@simple?}
+            maps={@maps}
+            zone={@zone}
+            boundary_json={@json_text}
+            layer={Maps.layer(:hll, @preview_layer)}
+          />
+        </div>
+
+        <.map_panel
+          :if={is_nil(@form)}
+          id="geofence-map"
+          view={map_view(assigns)}
+          team={@preview_team}
+          tool={nil}
+          live?={@live?}
+          live={@live}
+          json?={false}
         />
 
         <section
@@ -557,6 +938,168 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     """
   end
 
+  attr :id, :string, required: true
+  attr :view, :map, required: true
+  attr :team, :atom, required: true
+  attr :tool, :any, default: nil
+  attr :live?, :boolean, required: true
+  attr :live, :map, default: nil
+  attr :json?, :boolean, default: false
+
+  defp map_panel(assigns) do
+    ~H"""
+    <section id={@id} class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5">
+      <header class="flex flex-wrap items-center gap-2">
+        <h2 class="flex-1 font-display text-lg font-semibold">{gettext("Map")}</h2>
+        <.button
+          id={"#{@id}-live"}
+          type="button"
+          size="sm"
+          variant={if @live?, do: "solid", else: "outline"}
+          color={if @live?, do: "primary", else: "white"}
+          icon="hero-signal"
+          phx-click="live"
+          label={if @live?, do: gettext("Hide players"), else: gettext("Show players live")}
+        />
+      </header>
+
+      <form
+        id={"#{@id}-controls"}
+        phx-change="preview"
+        class="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      >
+        <label class="flex flex-col gap-1.5">
+          <span class="text-xs text-muted">{gettext("Map and mode")}</span>
+          <select
+            name="preview[layer]"
+            class="h-10 rounded-xl border border-base-300 bg-base-100 px-3 text-sm"
+          >
+            {Phoenix.HTML.Form.options_for_select(layer_options(), @view.layer.id)}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-xs text-muted">{gettext("Sectors counted for")}</span>
+          <select
+            name="preview[team]"
+            class="h-10 rounded-xl border border-base-300 bg-base-100 px-3 text-sm"
+          >
+            {Phoenix.HTML.Form.options_for_select(
+              [{gettext("Allies"), "allies"}, {gettext("Axis"), "axis"}],
+              to_string(@team)
+            )}
+          </select>
+        </label>
+      </form>
+
+      <div :if={@tool} class="flex flex-col gap-2">
+        <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Drawing tool")}>
+          <button
+            :for={{tool, label} <- tools()}
+            id={"#{@id}-tool-#{tool}"}
+            type="button"
+            phx-click="tool"
+            phx-value-tool={tool}
+            aria-pressed={to_string(tool == @tool)}
+            class={[
+              "rounded-full border px-3 py-1 text-[0.8125rem] transition-colors",
+              if(tool == @tool,
+                do: "border-base-content bg-base-content font-semibold text-base-100",
+                else: "border-base-300 text-subtle hover:text-base-content"
+              )
+            ]}
+          >
+            {label}
+          </button>
+        </div>
+        <p class="text-xs text-subtle">{tool_hint(@tool)}</p>
+      </div>
+      <p :if={@json?} class="text-xs text-subtle">
+        {gettext("The map shows the JSON; edit it on the right.")}
+      </p>
+
+      <.map_canvas
+        id={"#{@id}-canvas"}
+        layer={@view.layer}
+        team={@team}
+        zones={@view.zones}
+        players={@view.players}
+        tool={@tool}
+      />
+
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-subtle">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-sm bg-[#ef4444]/60"></span>{gettext("Keep out")}
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-sm bg-[#22c55e]/50"></span>{gettext("Stay inside")}
+        </span>
+        <span :if={@live?} class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full bg-[#60a5fa]"></span>{gettext("Allies")}
+        </span>
+        <span :if={@live?} class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full bg-[#fb7185]"></span>{gettext("Axis")}
+        </span>
+        <span :if={@live?} class="inline-flex items-center gap-1.5">
+          <span class="size-2.5 rounded-full border-2 border-[#facc15]"></span>{gettext(
+            "In a forbidden area"
+          )}
+        </span>
+      </div>
+
+      <p :for={reason <- @view.reasons} class="text-sm text-warning">{reason_text(reason)}</p>
+      <p :if={not @view.drawn? and @tool == nil and not @json?} class="text-sm text-subtle">
+        {gettext("No area is on right now.")}
+      </p>
+
+      <div :if={@live?} id={"#{@id}-live-status"} class="text-sm text-subtle">
+        <%= cond do %>
+          <% is_nil(@live) -> %>
+            {gettext("Reading the players...")}
+          <% @live.error -> %>
+            <span class="text-error">
+              {gettext("Could not read the server: %{error}", error: @live.error)}
+            </span>
+          <% @view.other_layer -> %>
+            {gettext("The players are on %{layer}.", layer: @view.other_layer)}
+            <button type="button" phx-click="follow_live" class="text-primary hover:underline">
+              {gettext("Show that map")}
+            </button>
+          <% true -> %>
+            {gettext("%{players} players on the map; %{inside} in a forbidden area.",
+              players: length(@view.players),
+              inside: Enum.count(@view.players, & &1.prohibited?)
+            )}
+        <% end %>
+      </div>
+    </section>
+    """
+  end
+
+  defp tools do
+    [
+      {"cell", gettext("Cells")},
+      {"ninth", gettext("Ninths of a cell")},
+      {"sector", gettext("Sectors")},
+      {"rect", gettext("Rectangle")}
+    ]
+  end
+
+  defp tool_hint("cell"), do: gettext("Click a cell to add it to the area or take it out.")
+  defp tool_hint("ninth"), do: gettext("Click to add or take out one ninth of a cell.")
+
+  defp tool_hint("sector"),
+    do: gettext("Click a sector to add it or take it out, counted for the side picked above.")
+
+  defp tool_hint("rect"),
+    do: gettext("Drag to draw a rectangle. Click inside one to remove it.")
+
+  # A drawn rectangle by the cells of its corners, on the map shown.
+  defp rect_text([x0, y0, x1, y1], layer) do
+    "#{Grid.cell_at(layer, {x0, y0}) || "?"} → #{Grid.cell_at(layer, {x1, y1}) || "?"}"
+  end
+
+  defp rect_text(_rect, _layer), do: "?"
+
   attr :status, :map, default: nil
   attr :settings, :any, required: true
   attr :missing, :list, default: []
@@ -602,6 +1145,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   attr :maps, :list, required: true
   attr :zone, :map, required: true
   attr :boundary_json, :string, required: true
+  attr :layer, :any, required: true
 
   defp fence_form(assigns) do
     ~H"""
@@ -668,6 +1212,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
               <input type="hidden" name="fence[zone][sectors][]" value="" />
             </div>
           </div>
+          <input type="hidden" name="fence[zone][rects]" value={Jason.encode!(@zone.rects)} />
           <.input
             name="fence[zone][cells]"
             value={@zone.cells}
@@ -688,11 +1233,31 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
               </option>
             </select>
           </label>
+          <div :if={@zone.rects != []} id="geofence-rects" class="flex flex-col gap-1.5 sm:col-span-2">
+            <span class="text-xs text-muted">{gettext("Drawn rectangles")}</span>
+            <div class="flex flex-wrap gap-1.5">
+              <span
+                :for={{rect, i} <- Enum.with_index(@zone.rects)}
+                class="inline-flex items-center gap-1 rounded-full bg-base-200 py-0.5 pr-1 pl-2.5 text-xs tabular-nums"
+              >
+                {rect_text(rect, @layer)}
+                <button
+                  type="button"
+                  phx-click="remove_rect"
+                  phx-value-index={i}
+                  class="rounded-full p-0.5 text-subtle hover:bg-base-300 hover:text-base-content"
+                  aria-label={gettext("Remove rectangle")}
+                >
+                  <.icon name="hero-x-mark" class="size-3.5" />
+                </button>
+              </span>
+            </div>
+          </div>
           <p class="text-xs text-subtle sm:col-span-2">
             <button type="button" phx-click="as_json" class="text-primary hover:underline">
               {gettext("Edit as JSON")}
             </button>
-            {gettext("for several zones or rectangles in world coordinates.")}
+            {gettext("for several zones.")}
           </p>
         </fieldset>
 
@@ -703,7 +1268,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
           rows="12"
           value={@boundary_json}
           label={gettext("Boundary (JSON)")}
-          class="font-mono text-xs"
+          class="w-full rounded-xl border border-base-300 bg-base-100 p-3 font-mono text-xs sm:col-span-2"
           no_margin
         />
         <p
