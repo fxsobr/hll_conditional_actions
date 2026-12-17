@@ -40,7 +40,8 @@ config :hll_conditional_actions, Oban,
        {"*/5 * * * *", HllConditionalActions.Workers.FinalizeSeasons},
        {"*/10 * * * *", HllConditionalActions.Workers.CloseStaleTickets},
        {"0 12 * * *", HllConditionalActions.Workers.VipExpiryReminders},
-       {"*/5 * * * *", HllConditionalActions.Workers.BalanceLearn}
+       {"*/5 * * * *", HllConditionalActions.Workers.BalanceLearn},
+       {"40 4 * * *", HllConditionalActions.Workers.PruneGeofenceEvents}
      ]}
   ]
 

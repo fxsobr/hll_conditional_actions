@@ -1,0 +1,34 @@
+defmodule HllConditionalActions.Geofences.Event do
+  @moduledoc """
+  Something a map area did or saw. `kind` is one of:
+
+    * `"entered"` - a player went into a forbidden area (once per episode)
+    * `"warned"`, `"punished"`, `"kicked"` - what was done, or with
+      `simulated` what would have been done
+    * `"failed"` - CRCON refused or did not answer
+    * `"activated"`, `"deactivated"` - a rule or an admin turned it on or off
+  """
+
+  use Ecto.Schema
+
+  @kinds ~w(entered warned punished kicked failed activated deactivated)
+
+  @type t :: %__MODULE__{}
+
+  schema "geofence_events" do
+    belongs_to :server, HllConditionalActions.Servers.Server
+    belongs_to :geofence, HllConditionalActions.Geofences.Fence
+    field :geofence_name, :string
+    field :kind, :string
+    field :simulated, :boolean, default: false
+    field :player_id, :string
+    field :player_name, :string
+    field :layer, :string
+    field :cell, :string
+    field :detail, :string
+
+    timestamps(type: :utc_datetime, updated_at: false)
+  end
+
+  def kinds, do: @kinds
+end

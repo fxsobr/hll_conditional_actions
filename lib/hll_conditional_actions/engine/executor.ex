@@ -29,6 +29,8 @@ defmodule HllConditionalActions.Engine.Executor do
   alias HllConditionalActions.Discord.Message
   alias HllConditionalActions.Engine.Context
   alias HllConditionalActions.Engine.Template
+  alias HllConditionalActions.Features
+  alias HllConditionalActions.Geofences
   alias HllConditionalActions.Rules.Action
   alias HllConditionalActions.Rules.Rule
   alias HllConditionalActions.Tickets
@@ -64,7 +66,9 @@ defmodule HllConditionalActions.Engine.Executor do
     :broadcast_message,
     :temporary_broadcast,
     :set_welcome_message,
-    :send_discord_webhook
+    :send_discord_webhook,
+    :activate_geofence,
+    :deactivate_geofence
   ]
 
   @doc "Whether an action speaks to the whole server rather than to one player."
@@ -259,6 +263,24 @@ defmodule HllConditionalActions.Engine.Executor do
     with_player(context, &Crcon.remove_vip(context.server, &1))
   end
 
+  # ── Map areas ──────────────────────────────────────────────────────────────
+
+  defp execute(%Action{type: :activate_geofence} = action, context) do
+    with_geofence(context, fn server_id ->
+      Geofences.activate(
+        server_id,
+        to_string(Action.param(action, :geofence)),
+        integer(action, :duration_minutes, 5)
+      )
+    end)
+  end
+
+  defp execute(%Action{type: :deactivate_geofence} = action, context) do
+    with_geofence(context, fn server_id ->
+      Geofences.deactivate(server_id, to_string(Action.param(action, :geofence)))
+    end)
+  end
+
   defp execute(%Action{type: :blacklist_player} = action, context) do
     with_player(context, fn player_id ->
       Crcon.add_blacklist_record(
@@ -446,6 +468,12 @@ defmodule HllConditionalActions.Engine.Executor do
 
   defp detail(%Action{type: :open_ticket} = action, context), do: text(action, :note, context)
 
+  defp detail(%Action{type: :activate_geofence} = action, _context),
+    do: "#{Action.param(action, :geofence)} - #{integer(action, :duration_minutes, 5)} min"
+
+  defp detail(%Action{type: :deactivate_geofence} = action, _context),
+    do: to_string(Action.param(action, :geofence))
+
   defp detail(%Action{type: type} = action, context) do
     case type do
       type when type in @message_actions ->
@@ -492,6 +520,20 @@ defmodule HllConditionalActions.Engine.Executor do
 
       _indefinite ->
         nil
+    end
+  end
+
+  defp with_geofence(context, fun) do
+    server_id = context.server.id
+
+    if Features.installed?(server_id, :geofence) do
+      case fun.(server_id) do
+        {:ok, _fence} -> :ok
+        {:error, :not_found} -> {:skip, "no map area with this key on the server"}
+        {:error, :always_on} -> {:skip, "the map area is always on"}
+      end
+    else
+      {:skip, "the map areas module is not installed"}
     end
   end
 

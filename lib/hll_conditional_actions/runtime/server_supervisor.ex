@@ -1,7 +1,7 @@
 defmodule HllConditionalActions.Runtime.ServerSupervisor do
   @moduledoc """
   Supervises the processes that serve one CRCON server: its log stream, its
-  rule runner and its ticket listener.
+  rule runner, its ticket listener and its map area watcher.
 
   Registered under `{:supervisor, server_id}` so
   `HllConditionalActions.Runtime` can find and stop the subtree when the server
@@ -13,6 +13,7 @@ defmodule HllConditionalActions.Runtime.ServerSupervisor do
   alias HllConditionalActions.Crcon.LogStream
   alias HllConditionalActions.Engine.Runner
   alias HllConditionalActions.Features
+  alias HllConditionalActions.Geofences.Watcher
   alias HllConditionalActions.Servers.Server
   alias HllConditionalActions.Tickets.Listener
 
@@ -35,9 +36,11 @@ defmodule HllConditionalActions.Runtime.ServerSupervisor do
     # The ticket listener only makes sense with a stream to read chat from,
     # and only on a server that installed the tickets module.
     tickets? = Features.installed?(server.id, :tickets)
+    geofence? = Features.installed?(server.id, :geofence)
 
     children =
       [{Runner, server: server}] ++
+        if(geofence?, do: [{Watcher, server: server}], else: []) ++
         if server.log_stream_enabled,
           do:
             if(tickets?, do: [{Listener, server: server}], else: []) ++

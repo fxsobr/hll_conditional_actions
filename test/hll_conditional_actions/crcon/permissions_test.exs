@@ -91,7 +91,8 @@ defmodule HllConditionalActions.Crcon.PermissionsTest do
       unmapped =
         Enum.reject(
           Catalog.action_types(),
-          &(&1 in [:send_discord_webhook, :open_ticket] or Permissions.for_action(&1))
+          &(&1 in [:send_discord_webhook, :open_ticket, :activate_geofence, :deactivate_geofence] or
+              Permissions.for_action(&1))
         )
 
       assert unmapped == [],
@@ -127,8 +128,14 @@ defmodule HllConditionalActions.Crcon.PermissionsTest do
         Catalog.action_types()
         |> Enum.reject(&Permissions.permission_for/1)
 
-      # Discord and tickets are the actions that never reach CRCON.
-      assert Enum.sort(unmapped) == [:open_ticket, :send_discord_webhook]
+      # Discord, tickets and map areas are the actions that never reach CRCON
+      # (an area's own watcher does, with the server's key).
+      assert Enum.sort(unmapped) == [
+               :activate_geofence,
+               :deactivate_geofence,
+               :open_ticket,
+               :send_discord_webhook
+             ]
     end
   end
 end

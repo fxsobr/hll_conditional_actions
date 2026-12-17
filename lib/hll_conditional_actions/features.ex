@@ -22,17 +22,24 @@ defmodule HllConditionalActions.Features do
   @topic "features"
 
   # Order is the order of the marketplace.
-  @catalog [:rules, :tickets, :progression, :stats, :live_feed, :vip_shop, :balance]
+  @catalog [:rules, :tickets, :progression, :stats, :live_feed, :vip_shop, :balance, :geofence]
 
   @typedoc "A module of the marketplace."
   @type feature ::
-          :rules | :tickets | :progression | :stats | :live_feed | :vip_shop | :balance
+          :rules
+          | :tickets
+          | :progression
+          | :stats
+          | :live_feed
+          | :vip_shop
+          | :balance
+          | :geofence
 
   @doc """
   Every module the marketplace offers.
 
       iex> HllConditionalActions.Features.catalog()
-      [:rules, :tickets, :progression, :stats, :live_feed, :vip_shop, :balance]
+      [:rules, :tickets, :progression, :stats, :live_feed, :vip_shop, :balance, :geofence]
   """
   @spec catalog() :: [feature()]
   def catalog, do: @catalog

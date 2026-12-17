@@ -55,6 +55,35 @@ defmodule HllConditionalActions.Geofence.Boundary do
     %__MODULE__{} |> changeset(attrs) |> apply_action(:validate)
   end
 
+  @doc """
+  The boundary as plain data, the shape `cast/1` reads back.
+
+      iex> alias HllConditionalActions.Geofence.Boundary
+      iex> {:ok, b} = Boundary.cast(%{"id" => "e5", "zones" => [%{"id" => "z", "cells" => ["e5"]}]})
+      iex> Boundary.to_map(b)
+      %{"id" => "e5", "game_modes" => [], "maps" => [], "layers" => [],
+        "zones" => [%{"id" => "z", "mode" => "deny", "rects" => [], "cells" => ["E5"], "sectors" => []}]}
+  """
+  @spec to_map(t()) :: map()
+  def to_map(%__MODULE__{} = boundary) do
+    %{
+      "id" => boundary.id,
+      "game_modes" => boundary.game_modes,
+      "maps" => boundary.maps,
+      "layers" => boundary.layers,
+      "zones" =>
+        for zone <- boundary.zones do
+          %{
+            "id" => zone.id,
+            "mode" => zone.mode,
+            "rects" => zone.rects,
+            "cells" => zone.cells,
+            "sectors" => zone.sectors
+          }
+        end
+    }
+  end
+
   defp lower(list), do: Enum.map(list, &(&1 |> String.trim() |> String.downcase()))
 
   defp validate_unique_zone_ids(changeset) do
