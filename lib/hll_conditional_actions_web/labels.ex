@@ -546,6 +546,8 @@ defmodule HllConditionalActionsWeb.Labels do
   def action(:remove_vip), do: gettext("Remove VIP")
   def action(:blacklist_player), do: gettext("Add to a blacklist")
   def action(:send_discord_webhook), do: gettext("Send a Discord message")
+  def action(:activate_geofence), do: gettext("Turn a map area on")
+  def action(:deactivate_geofence), do: gettext("Turn a map area off")
 
   @doc """
   Action options for a `<select>`.
@@ -762,6 +764,7 @@ defmodule HllConditionalActionsWeb.Labels do
   def action_group(:punishment), do: gettext("Punish")
   def action_group(:team), do: gettext("Move between teams")
   def action_group(:marking), do: gettext("Mark and reward")
+  def action_group(:map_areas), do: gettext("Map areas")
   def action_group(:integrations), do: gettext("Elsewhere")
 
   @doc """
@@ -796,6 +799,8 @@ defmodule HllConditionalActionsWeb.Labels do
   def action_param(:blacklist_id), do: gettext("Blacklist number in CRCON")
   def action_param(:note), do: gettext("Note for the admins")
   def action_param(:priority), do: gettext("Priority")
+  def action_param(:geofence), do: gettext("Map area key")
+  def action_param(:duration_minutes), do: gettext("Duration (minutes)")
 
   @doc """
   The choices of an action's select parameter.
@@ -1090,6 +1095,7 @@ defmodule HllConditionalActionsWeb.Labels do
   def feature(:live_feed), do: gettext("Live feed")
   def feature(:vip_shop), do: gettext("VIP shop")
   def feature(:balance), do: gettext("Team balance")
+  def feature(:geofence), do: gettext("Map areas")
 
   @doc """
   What a marketplace module adds, for its card.
@@ -1123,6 +1129,12 @@ defmodule HllConditionalActionsWeb.Labels do
     do:
       gettext(
         "Rates every player and, at the end of each match, works out which squads would change team to even the next one, never splitting players who play together. In simulation: nobody is moved."
+      )
+
+  def feature_description(:geofence),
+    do:
+      gettext(
+        "Areas of the map players must keep out of, such as the enemy's last sector: warns, then kills those who stay. Always on, or only while a rule keeps it on. Starts in test mode."
       )
 
   @doc """

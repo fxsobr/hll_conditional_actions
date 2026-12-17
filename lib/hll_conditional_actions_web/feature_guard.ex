@@ -68,7 +68,8 @@ defmodule HllConditionalActionsWeb.FeatureGuard do
     "MatchLive" => :stats,
     "FeedLive" => :live_feed,
     "VipShopLive" => :vip_shop,
-    "BalanceLive" => :balance
+    "BalanceLive" => :balance,
+    "GeofenceLive" => :geofence
   }
 
   @doc """

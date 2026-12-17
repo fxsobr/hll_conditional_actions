@@ -408,6 +408,14 @@ defmodule HllConditionalActions.Rules.Catalog do
       {:duration_hours, :integer, required: false, default: 24, min: 0}
     ],
     remove_vip: [],
+    # Map areas (the geofence module), by the key the area was given.
+    activate_geofence: [
+      {:geofence, :string, required: true},
+      {:duration_minutes, :integer, required: true, default: 5, min: 1}
+    ],
+    deactivate_geofence: [
+      {:geofence, :string, required: true}
+    ],
     blacklist_player: [
       {:blacklist_id, :integer, required: true, default: 0, min: 0},
       {:reason, :text, required: true, template: true},
@@ -470,6 +478,7 @@ defmodule HllConditionalActions.Rules.Catalog do
       :grant_vip,
       :remove_vip
     ],
+    map_areas: [:activate_geofence, :deactivate_geofence],
     integrations: [:send_discord_webhook]
   ]
 
@@ -533,7 +542,9 @@ defmodule HllConditionalActions.Rules.Catalog do
       :message_all_players,
       :broadcast_message,
       :temporary_broadcast,
-      :set_welcome_message
+      :set_welcome_message,
+      :activate_geofence,
+      :deactivate_geofence
     ]
   end
 end

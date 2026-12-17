@@ -35,7 +35,8 @@ defmodule HllConditionalActions.Features.Usage do
           progression: non_neg_integer(),
           live_feed: pos_integer(),
           vip_shop: non_neg_integer(),
-          balance: non_neg_integer()
+          balance: non_neg_integer(),
+          geofence: non_neg_integer()
         }
 
   @doc """
@@ -48,7 +49,8 @@ defmodule HllConditionalActions.Features.Usage do
       ones);
     * `:live_feed` - how many lines the live feed keeps;
     * `:vip_shop` - the packages on sale that grant VIP on it;
-    * `:balance` - the matches the team balance measured in the last week.
+    * `:balance` - the matches the team balance measured in the last week;
+    * `:geofence` - the map areas set up on it.
   """
   @spec for_server(Server.t()) :: t()
   def for_server(%Server{} = server) do
@@ -58,7 +60,8 @@ defmodule HllConditionalActions.Features.Usage do
       progression: count_achievements(server.id),
       live_feed: @feed_lines,
       vip_shop: count_packages(server.id),
-      balance: count_plans(server.id)
+      balance: count_plans(server.id),
+      geofence: server.id |> HllConditionalActions.Geofences.list_fences() |> length()
     }
   end
 

@@ -1068,7 +1068,14 @@ defmodule HllConditionalActionsWeb.Layouts do
           path: if(base, do: base <> "/history", else: "/executions"),
           permission: :view_executions
         },
-        %{label: gettext("Simulator"), path: "/rules/simulate"}
+        %{label: gettext("Simulator"), path: "/rules/simulate"},
+        %{
+          label: gettext("Map areas"),
+          path: "/geofences",
+          permission: :view_rules,
+          feature: :geofence,
+          prefix: true
+        }
       ])
 
     %{

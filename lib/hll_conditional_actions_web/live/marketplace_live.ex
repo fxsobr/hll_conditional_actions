@@ -30,7 +30,7 @@ defmodule HllConditionalActionsWeb.MarketplaceLive do
   alias HllConditionalActionsWeb.Labels
 
   # The order of the board: what runs the server first, community last.
-  @order [:rules, :tickets, :stats, :live_feed, :progression, :balance, :vip_shop]
+  @order [:rules, :geofence, :tickets, :stats, :live_feed, :progression, :balance, :vip_shop]
 
   @impl Phoenix.LiveView
   def mount(%{"server_id" => server_id}, _session, socket) do
@@ -521,6 +521,12 @@ defmodule HllConditionalActionsWeb.MarketplaceLive do
         "Measures how uneven each match was and which squads would change team to fix the next one. Simulation only."
       )
 
+  defp description_text(:geofence),
+    do:
+      gettext(
+        "Forbidden areas of the map, such as the last sector while seeding, with warnings and kills. Test mode first."
+      )
+
   defp description_text(:vip_shop),
     do: gettext("Sell VIP packages with Pix or card. Delivery on the server is automatic.")
 
@@ -604,6 +610,9 @@ defmodule HllConditionalActionsWeb.MarketplaceLive do
         usage.balance
       )
 
+  defp usage_line(:geofence, usage, _matches),
+    do: ngettext("%{count} map area", "%{count} map areas", usage.geofence)
+
   defp usage_line(:vip_shop, usage, _matches),
     do: ngettext("%{count} package on sale", "%{count} packages on sale", usage.vip_shop)
 
@@ -663,6 +672,8 @@ defmodule HllConditionalActionsWeb.MarketplaceLive do
           <path d="M3 9h18v11H3zM12 9v11M3 9l3-5h12l3 5" />
         <% :balance -> %>
           <path d="M12 4v16M7 20h10M5 8h14M5 8l-3 6a3 3 0 0 0 6 0L5 8zM19 8l-3 6a3 3 0 0 0 6 0l-3-6z" />
+        <% :geofence -> %>
+          <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />
         <% _other -> %>
           <circle cx="12" cy="12" r="8" />
       <% end %>

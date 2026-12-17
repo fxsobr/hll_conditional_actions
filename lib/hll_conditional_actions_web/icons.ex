@@ -50,6 +50,7 @@ defmodule HllConditionalActionsWeb.Icons do
   def action(:remove_vip), do: "hero-star"
   def action(:blacklist_player), do: "hero-shield-exclamation"
   def action(:send_discord_webhook), do: "hero-paper-airplane"
+  def action(type) when type in [:activate_geofence, :deactivate_geofence], do: "hero-map"
 
   @doc """
   How loudly an action should read.

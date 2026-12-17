@@ -542,6 +542,8 @@ defmodule HllConditionalActionsWeb.BriefingComponents do
   def would_have("grant_vip"), do: gettext("Would have given VIP")
   def would_have("open_ticket"), do: gettext("Would have opened a ticket")
   def would_have("send_discord_webhook"), do: gettext("Would have posted to Discord")
+  def would_have("activate_geofence"), do: gettext("Would have turned a map area on")
+  def would_have("deactivate_geofence"), do: gettext("Would have turned a map area off")
 
   def would_have(type) do
     Labels.action(String.to_existing_atom(type))
