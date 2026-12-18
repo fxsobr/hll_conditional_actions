@@ -19,6 +19,7 @@ defmodule HllConditionalActionsWeb.ReplayLive do
 
   alias HllConditionalActions.Geofence.Maps
   alias HllConditionalActions.Geofences
+  alias HllConditionalActions.Geofences.Spawns
   alias HllConditionalActions.Servers
   alias HllConditionalActionsWeb.GeofenceLive.Text
 
@@ -131,6 +132,7 @@ defmodule HllConditionalActionsWeb.ReplayLive do
       layer_id: replay.layer,
       frames: List.to_tuple(replay.frames),
       times: times,
+      spawns: Map.get(replay, :spawns, []),
       first: elem(times, 0),
       last: elem(times, tuple_size(times) - 1)
     }
@@ -255,7 +257,8 @@ defmodule HllConditionalActionsWeb.ReplayLive do
       at: at,
       players: players,
       trail: trail(replay, index, assigns.follow),
-      marks: marks(assigns.events, t)
+      marks: marks(assigns.events, t),
+      spawns: Spawns.points(replay.spawns, layer, t)
     }
   end
 
@@ -408,6 +411,7 @@ defmodule HllConditionalActionsWeb.ReplayLive do
           players={@view.players}
           trail={@view.trail}
           marks={@view.marks}
+          spawns={@view.spawns}
           labels={@labels?}
         />
 
@@ -481,7 +485,7 @@ defmodule HllConditionalActionsWeb.ReplayLive do
         </div>
         <p class="text-xs text-muted">
           {gettext(
-            "Click a name on the right to follow a player with their last two minutes. Map area events show on the map for half a minute."
+            "Click a name on the right to follow a player with their last two minutes. Map area events show on the map for half a minute. Garrisons (flag) and outposts (triangle) are deduced from where each side spawned."
           )}
         </p>
       </section>

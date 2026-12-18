@@ -437,6 +437,29 @@ defmodule HllConditionalActions.GeofencesTest do
   end
 
   describe "the replay" do
+    test "keeps the spawns seen with the frames" do
+      server = server_fixture()
+      t0 = 1_797_000_000
+
+      ana = %{
+        id: "1",
+        name: "Ana",
+        team: :allies,
+        role: nil,
+        squad: "able",
+        position: {100.0, 0.0, 0.0}
+      }
+
+      spawn = %{at: t0 + 3, id: "2", name: "Bo", team: :axis, squad: nil, x: 700.0, y: 0.0}
+
+      {:ok, _} = Geofences.save_replay(server.id, "foy_warfare", [{t0, [ana]}], [spawn])
+
+      assert %{spawns: [%{name: "Bo", team: :axis, x: 700, at: at}]} =
+               Geofences.replay(server.id, DateTime.from_unix!(t0), DateTime.from_unix!(t0 + 60))
+
+      assert at == t0 + 3
+    end
+
     test "is kept a week, and its sessions follow the layer" do
       server = server_fixture()
       t0 = ~U[2026-12-10 20:00:00Z]

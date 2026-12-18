@@ -190,6 +190,12 @@ when it decides:
 - **The side the map favours** — no players at all, only how often each
   side has won on that map
 - **Win rating by situation, warmup teams** — see below
+- **Players' win impact, warmup teams** — see below
+- **Players' win impact, teams as they played (HLLRecords)** — the same
+  impacts on everyone who played the match, by the share they played. It
+  knows who stayed and who left, so the balance could never read it in the
+  warmup: it says how uneven the teams that actually played were, like
+  HLLRecords' *Match balance*
 
 For each: how often the stronger side won; among the quarter of matches it
 reads as most uneven, how often the stronger side won and how many were over
@@ -226,6 +232,30 @@ unlike the *History* source it is never flattered by the result. Only in the
 simulator; the real decision keeps the balance rating. In December 2026 it
 foresaw the winner at the warmup in about two thirds of the matches,
 slightly less often than the balance rating on CAV #1.
+
+#### The players' win impact
+
+The idea behind HLLRecords' *Match balance*: how much having a player on a
+side moves its chance to win, learned from every kept match at once. Each
+match counts every player by the share of it they played for the Allies
+minus the share for the Axis, plus the map's lean; the impacts that best
+explain who won are fitted together, each pulled towards average until
+the results say otherwise, so a new player or one with few matches counts
+as average. Kills, points and the final score do not count.
+
+Like the win rating, each match only reads impacts learned from the
+matches that ended before it. On CAV #1's 387 matches of Sep-Dec 2026 it
+foresaw the warmup as well as the win rating (66.4% against 66.7%, slightly
+better on the log loss) and put 37 fast matches in its most uneven quarter
+against 33. Read on the teams as they played, it foresaw 69.1%.
+
+It does not explain every stomp: the Hurtgen Forest 5-0 of 18 December
+that HLLRecords gave the Allies 83% read 38% at the warmup and 32% as
+played. HLLRecords learns from every server it reads, so it knows players
+this app only sees on CAV's servers.
+
+The simulator lists the ten players with the most and the least impact
+among those with 10 matches or more, in rating points.
 
 #### The side the map favours
 

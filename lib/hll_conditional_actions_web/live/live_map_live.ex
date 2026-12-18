@@ -18,6 +18,7 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
   alias HllConditionalActions.Geofences
   alias HllConditionalActions.Geofences.Fence
   alias HllConditionalActions.Geofences.Live
+  alias HllConditionalActions.Geofences.Watcher
   alias HllConditionalActions.Servers
   alias HllConditionalActionsWeb.GeofenceLive.Text
 
@@ -64,7 +65,7 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
     reading =
       case result do
         {:ok, reading} -> reading
-        {:exit, reason} -> %{game: nil, players: [], error: inspect(reason)}
+        {:exit, reason} -> %{game: nil, players: [], error: inspect(reason), spawns: nil}
       end
 
     Process.send_after(self(), :poll, @poll_ms)
@@ -74,9 +75,18 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
   defp read(server) do
     with {:ok, game} <- Live.game(server),
          {:ok, players} <- Live.players(server) do
-      %{game: game, players: players, error: nil}
+      %{game: game, players: players, error: nil, spawns: spawns(server, game)}
     else
-      {:error, error} -> %{game: nil, players: [], error: error}
+      {:error, error} -> %{game: nil, players: [], error: error, spawns: nil}
+    end
+  end
+
+  # The watcher's spawn points, while it reads this layer: nil when it does
+  # not read positions.
+  defp spawns(server, game) do
+    case Watcher.spawns(server.id) do
+      %{layer: layer, points: points} when layer == game.layer -> points
+      _not_reading -> nil
     end
   end
 
@@ -111,7 +121,7 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
               uniq: true,
               do: %{mode: zone.mode, rects: zone.rects, style: :normal}
 
-        %{layer: layer, players: players, zones: zones}
+        %{layer: layer, players: players, zones: zones, spawns: reading[:spawns] || []}
     end
   end
 
@@ -194,8 +204,19 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
               layer={@view.layer}
               zones={@view.zones}
               players={@view.players}
+              spawns={@view.spawns}
               labels={@labels?}
             />
+            <p :if={@reading.spawns == nil} id="live-map-no-spawns" class="text-xs text-muted">
+              {gettext(
+                "Garrisons and outposts show while the module reads the positions: an area on, or \"Keep reading positions with no area on\" or \"Record the matches\" in the map areas settings."
+              )}
+            </p>
+            <p :if={@reading.spawns != nil} id="live-map-spawns" class="text-xs text-muted">
+              {gettext(
+                "Garrisons (flag) and outposts (triangle): deduced from where each side spawned over the last ten minutes, faded when unused for three. A garrison only one squad has used reads as an outpost."
+              )}
+            </p>
             <p class="text-xs text-muted">
               {gettext(
                 "Click a player to open their page. A found player is ringed. Players on the spawn screen are not on the map."

@@ -59,6 +59,7 @@ defmodule HllConditionalActions.Balance.Analysis do
   alias HllConditionalActions.Balance.Partner
   alias HllConditionalActions.Balance.Plan
   alias HllConditionalActions.Balance.Planner
+  alias HllConditionalActions.Balance.WinImpact
   alias HllConditionalActions.Balance.WinRating
   alias HllConditionalActions.Players.MatchImport
   alias HllConditionalActions.Players.MatchStat
@@ -75,7 +76,9 @@ defmodule HllConditionalActions.Balance.Analysis do
     {:warmup, 0},
     {:warmup_map, 0},
     {:map, 0},
-    {:win, 0}
+    {:win, 0},
+    {:impact, 0},
+    {:impact_end, 0}
   ]
   @buckets [{0, 10}, {10, 20}, {20, 35}, {35, 50}, {50, 70}, {70, nil}]
   # Under ten minutes played, a player says little about a team.
@@ -165,9 +168,18 @@ defmodule HllConditionalActions.Balance.Analysis do
         _history -> history_matches(server_ids, params["days"], game)
       end
 
-    matches = WinRating.attach(matches, server_ids)
+    timelines = if matches == [], do: [], else: WinRating.load(server_ids)
+    matches = WinRating.replay(matches, timelines)
+    {matches, impact} = WinImpact.replay_with_model(matches, timelines)
     partners = partner_pairs(params["partner_matches"])
-    replay(matches, partners, params)
+
+    matches
+    |> replay(partners, params)
+    |> Map.put(:impact_leaders, WinImpact.leaders(impact, player_names(matches)))
+  end
+
+  defp player_names(matches) do
+    for match <- matches, p <- match.players, is_binary(p[:name]), into: %{}, do: {p.id, p.name}
   end
 
   @doc """
@@ -251,7 +263,12 @@ defmodule HllConditionalActions.Balance.Analysis do
   ended, as the balance decides: the season rating (`:warmup`), the season
   rating with the side the map favours (`:warmup_map`, `map_points/2`),
   the side the map favours alone (`:map`), and the win rating with the
-  map's lean (`:win`, see `Balance.WinRating`). A measure that cannot read a match
+  map's lean (`:win`, see `Balance.WinRating`), and each player's win
+  impact (`:impact`, see `Balance.WinImpact`). Last, the win impact read on
+  everyone who played the match, by the share they played
+  (`:impact_end`): HLLRecords' match balance, which knows who stayed and
+  who left - how uneven the teams that played were, not something the
+  balance could know in the warmup. A measure that cannot read a match
   (no timeline kept, a map with no lean) skips it; `:covered` says how many
   it read.
 
@@ -327,6 +344,8 @@ defmodule HllConditionalActions.Balance.Analysis do
   end
 
   defp measure_gap({:win, _}, match), do: Map.get(match, :win_gap)
+  defp measure_gap({:impact, _}, match), do: Map.get(match, :impact_gap)
+  defp measure_gap({:impact_end, _}, match), do: Map.get(match, :impact_end_gap)
   defp measure_gap(measure, match), do: players_gap(measure, match.players)
 
   defp players_gap({:mean, _}, players), do: gap(players)

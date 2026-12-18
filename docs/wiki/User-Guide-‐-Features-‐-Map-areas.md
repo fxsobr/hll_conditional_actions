@@ -268,7 +268,25 @@ on the map with:
   moment, and each shows on the map for half a minute
 
 The page's address keeps the moment and the player followed, so it can
-be sent to another admin as is. Players on the spawn screen are not in
+be sent to another admin as is.
+
+## Garrisons and outposts
+
+CRCON does not say where the garrisons and outposts are, but a player who
+was on the spawn screen and is now on the map has just come out of one.
+While the module reads the positions (an area on, *Keep reading positions*
+or *Record the matches*), the live map and the replay show where each side
+has spawned over the last ten minutes, in the side's colour:
+
+- a **flag** is a garrison: two squads or more, or a player with no squad,
+  spawned there (an airhead too)
+- a **triangle** is an outpost: only one squad spawned there
+- a point nobody spawned on for three minutes is faded, and after ten it
+  goes: it may have been destroyed
+- the HQs, near each side's edge, are not drawn
+
+A garrison only one squad has used so far shows as an outpost until a
+second squad spawns on it. Players on the spawn screen are not in
 the recording.
 
 

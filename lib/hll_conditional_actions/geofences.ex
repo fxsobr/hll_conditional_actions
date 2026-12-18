@@ -541,13 +541,17 @@ defmodule HllConditionalActions.Geofences do
 
   # ── Replay ─────────────────────────────────────────────────────────────────
 
-  @doc "Records frames of a server's match on a layer (`ReplayChunk`)."
-  @spec save_replay(term(), String.t(), [ReplayChunk.frame()]) ::
+  @doc """
+  Records frames of a server's match on a layer, with the spawns seen
+  meanwhile (`ReplayChunk`).
+  """
+  @spec save_replay(term(), String.t(), [ReplayChunk.frame()], [map()]) ::
           {:ok, ReplayChunk.t()} | {:error, Ecto.Changeset.t()} | :empty
-  def save_replay(_server_id, _layer, []), do: :empty
+  def save_replay(server_id, layer, frames, spawns \\ [])
+  def save_replay(_server_id, _layer, [], _spawns), do: :empty
 
-  def save_replay(server_id, layer, frames) do
-    fields = ReplayChunk.encode(frames)
+  def save_replay(server_id, layer, frames, spawns) do
+    fields = ReplayChunk.encode(frames, spawns)
 
     %ReplayChunk{server_id: server_id, layer: layer}
     |> Ecto.Changeset.change(fields)
@@ -598,7 +602,8 @@ defmodule HllConditionalActions.Geofences do
 
   @doc """
   The recorded frames of a server between two moments, on the layer most
-  of them were on: `%{layer, frames}`, or nil when nothing was recorded.
+  of them were on: `%{layer, frames, spawns}`, or nil when nothing was
+  recorded.
   """
   @spec replay(term(), DateTime.t(), DateTime.t()) :: map() | nil
   def replay(server_id, from, to) do
@@ -625,7 +630,14 @@ defmodule HllConditionalActions.Geofences do
         {layer, _count} =
           frames |> Enum.frequencies_by(&elem(&1, 0)) |> Enum.max_by(&elem(&1, 1))
 
-        %{layer: layer, frames: for({^layer, frame} <- frames, do: frame)}
+        spawns =
+          for chunk <- chunks,
+              chunk.layer == layer,
+              spawn <- ReplayChunk.decode_spawns(chunk),
+              spawn.at >= first and spawn.at <= last,
+              do: spawn
+
+        %{layer: layer, frames: for({^layer, frame} <- frames, do: frame), spawns: spawns}
     end
   end
 

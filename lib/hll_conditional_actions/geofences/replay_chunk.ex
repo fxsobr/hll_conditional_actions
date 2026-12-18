@@ -10,6 +10,10 @@ defmodule HllConditionalActions.Geofences.ReplayChunk do
   those lists, the side, the role and squad, and the position to the metre
   - and the whole is zlib-compressed. A 90-minute match of 100 players is
   a few hundred kilobytes.
+
+  The spawns seen in that minute (`Geofences.Spawns`) are kept beside the
+  frames, ten bytes each, for the replay to show the garrisons and
+  outposts as they were.
   """
 
   use Ecto.Schema
@@ -26,6 +30,7 @@ defmodule HllConditionalActions.Geofences.ReplayChunk do
     field :names, {:array, :string}, default: []
     field :labels, {:array, :string}, default: []
     field :frames, :binary
+    field :spawns, :binary
 
     timestamps(type: :utc_datetime, updated_at: false)
   end
@@ -43,9 +48,9 @@ defmodule HllConditionalActions.Geofences.ReplayChunk do
       iex> {a.name, a.team, a.role, a.squad, a.position, x.team, x.role, x.position, a2.position}
       {"Ana", :allies, "crewman", "able", {1200, -5700, 0}, :axis, nil, {100, 200, 0}, {1500, -5700, 0}}
   """
-  @spec encode([frame()]) :: map()
-  def encode([{first, _players} | _rest] = frames) do
-    everyone = for {_at, players} <- frames, player <- players, do: player
+  @spec encode([frame()], [map()]) :: map()
+  def encode([{first, _players} | _rest] = frames, spawns \\ []) do
+    everyone = for({_at, players} <- frames, player <- players, do: player) ++ spawns
 
     ids = everyone |> Enum.map(& &1.id) |> Enum.uniq()
     # The last name each player had in the chunk.
@@ -83,8 +88,59 @@ defmodule HllConditionalActions.Geofences.ReplayChunk do
       player_ids: ids,
       names: Enum.map(ids, &Map.fetch!(names, &1)),
       labels: labels,
-      frames: :zlib.compress(data)
+      frames: :zlib.compress(data),
+      spawns: encode_spawns(spawns, first, index, label_index)
     }
+  end
+
+  defp encode_spawns([], _first, _index, _labels), do: nil
+
+  defp encode_spawns(spawns, first, index, labels) do
+    data =
+      for spawn <- spawns, at = spawn.at - first, at >= 0, into: <<>> do
+        <<min(at, 65_535)::16, Map.fetch!(index, spawn.id)::16, team_code(spawn.team)::8,
+          Map.get(labels, spawn[:squad], 0)::8, metres(spawn.x)::signed-16,
+          metres(spawn.y)::signed-16>>
+      end
+
+    :zlib.compress(data)
+  end
+
+  @doc """
+  The spawns of a chunk (`Geofences.Spawns.observe/3`), oldest first.
+
+      iex> alias HllConditionalActions.Geofences.ReplayChunk
+      iex> ana = %{id: "1", name: "Ana", team: :allies, role: nil, squad: "able", position: {0.0, 0.0, 0.0}}
+      iex> spawn = %{at: 1_005, id: "1", name: "Ana", team: :allies, squad: "able", x: 4321.0, y: -100.0}
+      iex> chunk = Map.merge(%ReplayChunk{}, ReplayChunk.encode([{1_000, [ana]}], [spawn]))
+      iex> [s] = ReplayChunk.decode_spawns(chunk)
+      iex> {s.at, s.id, s.name, s.team, s.squad, s.x, s.y}
+      {1005, "1", "Ana", :allies, "able", 4300, -100}
+      iex> ReplayChunk.decode_spawns(%{chunk | spawns: nil})
+      []
+  """
+  @spec decode_spawns(t()) :: [map()]
+  def decode_spawns(%__MODULE__{spawns: nil}), do: []
+
+  def decode_spawns(%__MODULE__{} = chunk) do
+    ids = List.to_tuple(chunk.player_ids)
+    names = List.to_tuple(chunk.names)
+    labels = List.to_tuple([nil | chunk.labels])
+    first = DateTime.to_unix(chunk.started_at)
+
+    for <<at::16, i::16, team::8, squad::8, x::signed-16,
+          y::signed-16 <-
+            :zlib.uncompress(chunk.spawns)>> do
+      %{
+        at: first + at,
+        id: elem(ids, i),
+        name: elem(names, i),
+        team: team(team),
+        squad: elem(labels, squad),
+        x: x * 100,
+        y: y * 100
+      }
+    end
   end
 
   @doc "The frames of a chunk, oldest first."
