@@ -20,8 +20,10 @@ defmodule HllConditionalActions.Geofences.Spawns do
 
   alias HllConditionalActions.Geofence.Layer
 
-  # Faster than this between two readings is a respawn, not a run or a drive.
-  @max_speed_cm 4_000
+  # Faster than this between two readings is a respawn, not a run or a drive
+  # (a jeep flat out is about 20 m/s). CRCON keeps a dead player where they
+  # fell until they spawn, so a respawn is mostly such a jump.
+  @max_speed_cm 2_500
   # A spawn screen seen longer ago than this says nothing about now.
   @seen_seconds 120
   @radius_cm 4_000
@@ -59,7 +61,8 @@ defmodule HllConditionalActions.Geofences.Spawns do
   @doc """
   Takes a reading of the players at `unix` and returns who spawned since the
   previous one: a player seen on the spawn screen (no position) and now on
-  the map, or one who moved faster than anyone can run or drive. A player
+  the map, or one who moved faster than anyone can run or drive - CRCON
+  keeps a dead player where they fell until they spawn somewhere else. A player
   seen for the first time is not counted: they may have been on the map
   all along.
 

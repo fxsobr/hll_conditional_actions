@@ -369,22 +369,32 @@ defmodule HllConditionalActions.Geofences do
   def record(%Fence{} = fence, kind, opts) do
     true = kind in Event.kinds()
 
+    event = %Event{
+      server_id: fence.server_id,
+      geofence_id: fence.id,
+      geofence_name: fence.name,
+      kind: kind,
+      simulated: Keyword.get(opts, :simulated, false),
+      player_id: opts[:player_id],
+      player_name: opts[:player_name],
+      layer: opts[:layer],
+      cell: opts[:cell],
+      detail: opts[:detail] && String.slice(opts[:detail], 0, 500),
+      x: opts[:x] && opts[:x] / 1,
+      y: opts[:y] && opts[:y] / 1,
+      seconds: opts[:seconds]
+    }
+
+    # An area deleted while a player was still in it: the event keeps its
+    # name, as its other events do.
     event =
-      Repo.insert!(%Event{
-        server_id: fence.server_id,
-        geofence_id: fence.id,
-        geofence_name: fence.name,
-        kind: kind,
-        simulated: Keyword.get(opts, :simulated, false),
-        player_id: opts[:player_id],
-        player_name: opts[:player_name],
-        layer: opts[:layer],
-        cell: opts[:cell],
-        detail: opts[:detail] && String.slice(opts[:detail], 0, 500),
-        x: opts[:x] && opts[:x] / 1,
-        y: opts[:y] && opts[:y] / 1,
-        seconds: opts[:seconds]
-      })
+      case event
+           |> Ecto.Changeset.change()
+           |> Ecto.Changeset.foreign_key_constraint(:geofence_id)
+           |> Repo.insert() do
+        {:ok, event} -> event
+        {:error, _gone} -> Repo.insert!(%{event | geofence_id: nil})
+      end
 
     broadcast(fence.server_id, {:geofence_event, event})
     event
