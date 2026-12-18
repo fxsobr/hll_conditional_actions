@@ -15,18 +15,27 @@ defmodule HllConditionalActions.Geofences do
 
   Changes broadcast `{:geofences_changed, server_id}` and every event
   `{:geofence_event, event}` on `subscribe/1`.
+
+  With `record_replay` on, the watcher also records where every player
+  stood every ten seconds (`HllConditionalActions.Geofences.ReplayChunk`),
+  kept a week, to replay a match on the map (`replay_sessions/2`,
+  `replay/3`).
   """
 
   import Ecto.Query
 
   alias HllConditionalActions.Geofences.Event
   alias HllConditionalActions.Geofences.Fence
+  alias HllConditionalActions.Geofences.ReplayChunk
   alias HllConditionalActions.Geofences.Settings
   alias HllConditionalActions.PubSub
   alias HllConditionalActions.Repo
 
   @registry HllConditionalActions.Runtime.Registry
   @retention_days 14
+  @replay_days 7
+  # Chunks further apart than this, or on another layer, are two sessions.
+  @session_gap 180
 
   # ── PubSub ─────────────────────────────────────────────────────────────────
 
@@ -527,6 +536,127 @@ defmodule HllConditionalActions.Geofences do
   def prune_events(now \\ DateTime.utc_now()) do
     since = DateTime.add(now, -@retention_days, :day)
     {deleted, _} = Event |> where([e], e.inserted_at < ^since) |> Repo.delete_all()
+    deleted
+  end
+
+  # ── Replay ─────────────────────────────────────────────────────────────────
+
+  @doc "Records frames of a server's match on a layer (`ReplayChunk`)."
+  @spec save_replay(term(), String.t(), [ReplayChunk.frame()]) ::
+          {:ok, ReplayChunk.t()} | {:error, Ecto.Changeset.t()} | :empty
+  def save_replay(_server_id, _layer, []), do: :empty
+
+  def save_replay(server_id, layer, frames) do
+    fields = ReplayChunk.encode(frames)
+
+    %ReplayChunk{server_id: server_id, layer: layer}
+    |> Ecto.Changeset.change(fields)
+    |> Repo.insert()
+  end
+
+  @doc """
+  What can be replayed on a server over the last #{@replay_days} days:
+  each stretch recorded on one layer, `%{layer, from, to}`, newest first.
+  """
+  @spec replay_sessions(term(), DateTime.t()) :: [map()]
+  def replay_sessions(server_id, now \\ DateTime.utc_now()) do
+    since = DateTime.add(now, -@replay_days, :day)
+
+    ReplayChunk
+    |> where([c], c.server_id == ^server_id and c.started_at > ^since)
+    |> order_by(asc: :started_at)
+    |> select([c], {c.layer, c.started_at, c.ended_at})
+    |> Repo.all()
+    |> sessions()
+    |> Enum.reverse()
+  end
+
+  @doc """
+  Chunks in time order made sessions: a new one at another layer or after
+  a gap of more than #{@session_gap} seconds.
+
+      iex> alias HllConditionalActions.Geofences
+      iex> t = &DateTime.from_unix!/1
+      iex> Geofences.sessions([{"foy", t.(0), t.(60)}, {"foy", t.(70), t.(130)}, {"foy", t.(1000), t.(1060)}, {"kursk", t.(1070), t.(1130)}])
+      ...> |> Enum.map(&{&1.layer, DateTime.to_unix(&1.from), DateTime.to_unix(&1.to)})
+      [{"foy", 0, 130}, {"foy", 1000, 1060}, {"kursk", 1070, 1130}]
+  """
+  @spec sessions([{String.t(), DateTime.t(), DateTime.t()}]) :: [map()]
+  def sessions(chunks) do
+    chunks
+    |> Enum.reduce([], fn
+      {layer, from, to}, [%{layer: layer, to: last} = session | rest] ->
+        if DateTime.diff(from, last) <= @session_gap,
+          do: [%{session | to: Enum.max([last, to], DateTime)} | rest],
+          else: [%{layer: layer, from: from, to: to}, session | rest]
+
+      {layer, from, to}, acc ->
+        [%{layer: layer, from: from, to: to} | acc]
+    end)
+    |> Enum.reverse()
+  end
+
+  @doc """
+  The recorded frames of a server between two moments, on the layer most
+  of them were on: `%{layer, frames}`, or nil when nothing was recorded.
+  """
+  @spec replay(term(), DateTime.t(), DateTime.t()) :: map() | nil
+  def replay(server_id, from, to) do
+    chunks =
+      ReplayChunk
+      |> where([c], c.server_id == ^server_id)
+      |> where([c], c.started_at <= ^to and c.ended_at >= ^from)
+      |> order_by(asc: :started_at)
+      |> Repo.all()
+
+    {first, last} = {DateTime.to_unix(from), DateTime.to_unix(to)}
+
+    frames =
+      for chunk <- chunks,
+          {at, _players} = frame <- ReplayChunk.decode(chunk),
+          at >= first and at <= last,
+          do: {chunk.layer, frame}
+
+    case frames do
+      [] ->
+        nil
+
+      frames ->
+        {layer, _count} =
+          frames |> Enum.frequencies_by(&elem(&1, 0)) |> Enum.max_by(&elem(&1, 1))
+
+        %{layer: layer, frames: for({^layer, frame} <- frames, do: frame)}
+    end
+  end
+
+  @doc "Whether anything was recorded for a server between two moments."
+  @spec replay?(term(), DateTime.t(), DateTime.t()) :: boolean()
+  def replay?(server_id, from, to) do
+    ReplayChunk
+    |> where([c], c.server_id == ^server_id)
+    |> where([c], c.started_at <= ^to and c.ended_at >= ^from)
+    |> Repo.exists?()
+  end
+
+  @doc """
+  The events of a server between two moments that the replay marks on the
+  map, oldest first.
+  """
+  @spec events_between(term(), DateTime.t(), DateTime.t()) :: [Event.t()]
+  def events_between(server_id, from, to) do
+    Event
+    |> where([e], e.server_id == ^server_id and e.kind != "left")
+    |> where([e], e.inserted_at >= ^from and e.inserted_at <= ^to)
+    |> order_by(asc: :inserted_at, asc: :id)
+    |> limit(500)
+    |> Repo.all()
+  end
+
+  @doc "Deletes the replay older than #{@replay_days} days; returns how many chunks."
+  @spec prune_replays(DateTime.t()) :: non_neg_integer()
+  def prune_replays(now \\ DateTime.utc_now()) do
+    since = DateTime.add(now, -@replay_days, :day)
+    {deleted, _} = ReplayChunk |> where([c], c.ended_at < ^since) |> Repo.delete_all()
     deleted
   end
 

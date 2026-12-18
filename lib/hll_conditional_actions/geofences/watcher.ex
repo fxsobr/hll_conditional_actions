@@ -8,7 +8,9 @@ defmodule HllConditionalActions.Geofences.Watcher do
   While no area is on it reads no positions; areas that follow the score or
   the player count only cost a game state read every 15 seconds, the layer
   read anyway. With `track_always` the positions are read even then, every
-  five seconds at most, for the live map and the trails.
+  five seconds at most, for the live map and the trails. `record_replay`
+  reads them the same way and keeps a frame every ten seconds, written to
+  the database a minute at a time (`Geofences.save_replay/3`).
 
   Besides enforcing, it keeps:
 
@@ -43,6 +45,8 @@ defmodule HllConditionalActions.Geofences.Watcher do
   @game_seconds 15
   @trail_seconds 300
   @offenses_seconds 600
+  @frame_seconds 10
+  @frames_per_chunk 6
 
   def start_link(opts) do
     server = Keyword.fetch!(opts, :server)
@@ -104,6 +108,7 @@ defmodule HllConditionalActions.Geofences.Watcher do
         offenses: %{},
         offenses_read_at: nil,
         trails: %{},
+        frames: [],
         reading: nil,
         status: %{state: :starting, at: nil}
       }
@@ -176,21 +181,18 @@ defmodule HllConditionalActions.Geofences.Watcher do
 
   defp run(state, now) do
     candidates = Enum.filter(state.fences, &(&1.enabled and Fence.boundary(&1) != nil))
-    track? = state.settings.track_always
+    track? = state.settings.track_always or state.settings.record_replay
 
-    cond do
-      candidates == [] and not track? ->
-        state |> flush(now) |> put_status(%{state: :idle, at: now, active: 0})
+    # With no area, or only areas a rule has not turned on: nothing to read.
+    nothing? = candidates == [] or Enum.all?(candidates, &quiet?(&1, now))
 
-      not track? and Enum.all?(candidates, &quiet?(&1, now)) ->
-        # Only areas a rule has not turned on: nothing to read.
-        state |> flush(now) |> put_status(%{state: :idle, at: now, active: 0})
-
-      true ->
-        case read_game(state, now) do
-          {:ok, state} -> read_and_enforce(state, candidates, track?, now)
-          {:error, reason} -> put_status(state, %{state: :error, error: reason, at: now})
-        end
+    if nothing? and not track? do
+      state |> flush(now) |> save_frames() |> put_status(%{state: :idle, at: now, active: 0})
+    else
+      case read_game(state, now) do
+        {:ok, state} -> read_and_enforce(state, candidates, track?, now)
+        {:error, reason} -> put_status(state, %{state: :error, error: reason, at: now})
+      end
     end
   end
 
@@ -213,7 +215,8 @@ defmodule HllConditionalActions.Geofences.Watcher do
   end
 
   defp act_on(state, active, players, now) do
-    state = state |> remember(players, now) |> load_offenses(active, now)
+    state =
+      state |> remember(players, now) |> add_frame(players, now) |> load_offenses(active, now)
 
     if active == [],
       do: state |> flush(now) |> tracking(players, now),
@@ -233,7 +236,9 @@ defmodule HllConditionalActions.Geofences.Watcher do
           if game.layer == state.layer_id,
             do: state,
             else: %{
-              flush(state, now)
+              (state
+               |> flush(now)
+               |> save_frames())
               | layer_id: game.layer,
                 layer: Maps.layer(state.server.game, game.layer),
                 resolved: %{},
@@ -349,6 +354,46 @@ defmodule HllConditionalActions.Geofences.Watcher do
     do: Map.update(trails, player.id, [{unix, x, y}], &[{unix, x, y} | &1])
 
   defp add_point(_unplaced, trails, _unix), do: trails
+
+  # ── Replay ─────────────────────────────────────────────────────────────────
+
+  # A frame every ten seconds while recording, saved a minute at a time.
+  defp add_frame(%{settings: %{record_replay: true}, layer_id: layer} = state, players, now)
+       when is_binary(layer) do
+    unix = DateTime.to_unix(now)
+
+    case state.frames do
+      [{last, _players} | _rest] when unix - last < @frame_seconds ->
+        state
+
+      frames ->
+        placed =
+          for player <- players, Live.placed?(player) do
+            Map.take(player, [:id, :name, :team, :role, :squad, :position])
+          end
+
+        state = %{state | frames: [{unix, placed} | frames]}
+        if length(state.frames) >= @frames_per_chunk, do: save_frames(state), else: state
+    end
+  end
+
+  defp add_frame(state, _players, _now), do: state
+
+  defp save_frames(%{frames: []} = state), do: state
+
+  defp save_frames(state) do
+    case Geofences.save_replay(state.server.id, state.layer_id, Enum.reverse(state.frames)) do
+      {:error, changeset} ->
+        Logger.error(
+          "[geofence] #{state.server.name}: replay not saved: #{inspect(changeset.errors)}"
+        )
+
+      _saved ->
+        :ok
+    end
+
+    %{state | frames: []}
+  end
 
   # ── Repeat offenders ───────────────────────────────────────────────────────
 

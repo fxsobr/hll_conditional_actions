@@ -9,6 +9,9 @@ defmodule HllConditionalActions.Geofences.Settings do
       and ban; simulated ones too with `notify_simulated`
     * `track_always` - read the players' positions (every five seconds at
       most) even with no area on, for the live map and the trails
+    * `record_replay` - also record where every player stood every ten
+      seconds, kept a week, to replay a match on the map; reads the
+      positions like `track_always`
   """
 
   use Ecto.Schema
@@ -24,6 +27,7 @@ defmodule HllConditionalActions.Geofences.Settings do
     belongs_to :webhook, HllConditionalActions.Discord.Webhook
     field :notify_simulated, :boolean, default: false
     field :track_always, :boolean, default: false
+    field :record_replay, :boolean, default: false
 
     timestamps(type: :utc_datetime)
   end
@@ -32,7 +36,14 @@ defmodule HllConditionalActions.Geofences.Settings do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(settings, attrs) do
     settings
-    |> cast(attrs, [:dry_run, :poll_seconds, :webhook_id, :notify_simulated, :track_always])
+    |> cast(attrs, [
+      :dry_run,
+      :poll_seconds,
+      :webhook_id,
+      :notify_simulated,
+      :track_always,
+      :record_replay
+    ])
     |> validate_required([:dry_run, :poll_seconds])
     |> validate_number(:poll_seconds, greater_than_or_equal_to: 1, less_than_or_equal_to: 10)
   end

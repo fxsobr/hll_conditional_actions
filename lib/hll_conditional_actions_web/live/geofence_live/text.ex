@@ -117,6 +117,19 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Text do
   def mode_label("skirmish"), do: gettext("Skirmish")
   def mode_label(other), do: to_string(other)
 
+  @doc "What an event says happened to the player."
+  @spec event_kind(String.t()) :: String.t()
+  def event_kind("entered"), do: gettext("entered")
+  def event_kind("warned"), do: gettext("was warned")
+  def event_kind("punished"), do: gettext("was killed")
+  def event_kind("kicked"), do: gettext("was kicked")
+  def event_kind("banned"), do: gettext("was banned")
+  def event_kind("left"), do: gettext("left")
+  def event_kind("failed"), do: gettext("failed")
+  def event_kind("activated"), do: gettext("Turned on")
+  def event_kind("deactivated"), do: gettext("Turned off")
+  def event_kind(other), do: other
+
   @doc "A layer as the page names it, such as Carentan · Warfare."
   @spec layer(Layer.t() | nil) :: String.t()
   def layer(nil), do: ""

@@ -1044,6 +1044,13 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
           {gettext("Live map")}
         </.pill_button>
         <.pill_button
+          id="geofence-replay"
+          navigate={~p"/servers/#{@server.id}/replay"}
+          icon="hero-play"
+        >
+          {gettext("Replay")}
+        </.pill_button>
+        <.pill_button
           :if={@can_manage?}
           id="geofence-new"
           patch={"#{@base}/new"}
@@ -1109,6 +1116,12 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
               field={@settings_form[:track_always]}
               type="checkbox"
               label={gettext("Keep reading positions with no area on (live map, trails)")}
+              no_margin
+            />
+            <.input
+              field={@settings_form[:record_replay]}
+              type="checkbox"
+              label={gettext("Record the matches to replay them on the map (kept 7 days)")}
               no_margin
             />
             <.button type="submit" variant="outline" label={gettext("Save")} />
@@ -2440,16 +2453,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   defp missing_permissions(_server), do: []
 
-  defp kind_text("entered"), do: gettext("entered")
-  defp kind_text("warned"), do: gettext("was warned")
-  defp kind_text("punished"), do: gettext("was killed")
-  defp kind_text("kicked"), do: gettext("was kicked")
-  defp kind_text("banned"), do: gettext("was banned")
-  defp kind_text("left"), do: gettext("left")
-  defp kind_text("failed"), do: gettext("failed")
-  defp kind_text("activated"), do: gettext("Turned on")
-  defp kind_text("deactivated"), do: gettext("Turned off")
-  defp kind_text(other), do: other
+  defp kind_text(kind), do: Text.event_kind(kind)
 
   defp kind_tone(kind) when kind in ~w(punished kicked banned failed), do: "text-error"
   defp kind_tone("warned"), do: "text-warning"

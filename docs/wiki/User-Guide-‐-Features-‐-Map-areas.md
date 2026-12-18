@@ -19,6 +19,7 @@
 - [Repeat offenders](#repeat-offenders)
 - [Discord notices](#discord-notices)
 - [Live map, heat map and trails](#live-map-heat-map-and-trails)
+- [Replaying a match](#replaying-a-match)
 - [Turning an area on from a rule](#turning-an-area-on-from-a-rule)
 - [Areas in rules](#areas-in-rules)
 - [Every server](#every-server)
@@ -245,6 +246,29 @@ mode** sends the simulated ones too, marked *test mode*.
 Trails need the positions read: the module reads them while an area is
 on, or always with **Keep reading positions with no area on** in the
 settings.
+
+## Replaying a match
+
+With **Record the matches to replay them on the map** on in the module
+settings, the server's players are recorded every ten seconds, whether
+or not an area is on, and kept for 7 days. A 90-minute match takes a few
+hundred kilobytes.
+
+**Replay** (on Map areas, the live map, and **Replay on the map** on a
+match report when it was recorded) lists the recorded matches. One opens
+on the map with:
+
+- **Play / Pause**, one minute back or forward, speeds of 5x to 60x, and
+  a bar to jump anywhere in the match
+- a click on a name on the right to **follow** that player: ringed, with
+  their last two minutes drawn
+- **Find a player** and **Names**, as on the live map
+- the **map area events** of the match, listed: a click jumps to that
+  moment, and each shows on the map for half a minute
+
+The page's address keeps the moment and the player followed, so it can
+be sent to another admin as is. Players on the spawn screen are not in
+the recording.
 
 
 ## Turning an area on from a rule
