@@ -12,7 +12,8 @@ defmodule HllConditionalActions.GeofencesTest do
   alias HllConditionalActions.Geofences.Watcher
 
   doctest HllConditionalActions.Geofences.Live
-  doctest HllConditionalActions.Geofences, only: [key_from_name: 1, template: 2]
+  doctest HllConditionalActions.Geofences, only: [key_from_name: 1, template: 2, sessions: 1]
+  doctest HllConditionalActions.Geofences.ReplayChunk
   doctest HllConditionalActions.Geofences.Notify
   alias HllConditionalActions.Rules.Action
 
@@ -397,6 +398,34 @@ defmodule HllConditionalActions.GeofencesTest do
                Geofences.list_events(server.id)
     end
 
+    test "recording the replay keeps a frame every ten seconds, saved a minute at a time", %{
+      server: server
+    } do
+      {:ok, _} =
+        Geofences.save_settings(Geofences.get_settings(server.id), %{record_replay: true})
+
+      start_supervised!({Watcher, server: server, manual: true})
+      t0 = ~U[2026-12-18 20:00:00Z]
+
+      # Every five seconds for a minute: twelve readings, six frames.
+      for s <- 0..55//5, do: Watcher.run_once(server.id, DateTime.add(t0, s))
+
+      assert [%{layer: "kursk_warfare", from: from, to: to}] =
+               Geofences.replay_sessions(server.id, DateTime.add(t0, 120))
+
+      assert {from, to} == {t0, DateTime.add(t0, 50)}
+
+      assert %{layer: "kursk_warfare", frames: [{first, players} | _] = frames} =
+               Geofences.replay(server.id, t0, DateTime.add(t0, 60))
+
+      assert length(frames) == 6
+      assert first == DateTime.to_unix(t0)
+      # Bo, on the spawn screen, is not in it.
+      assert players |> Enum.map(& &1.name) |> Enum.sort() == ["Ana", "Xu"]
+      assert Geofences.replay?(server.id, t0, DateTime.add(t0, 10))
+      refute Geofences.replay?(server.id, DateTime.add(t0, 600), DateTime.add(t0, 900))
+    end
+
     test "with track_always it reads positions even with no area on", %{server: server} do
       {:ok, _} =
         Geofences.save_settings(Geofences.get_settings(server.id), %{track_always: true})
@@ -404,6 +433,44 @@ defmodule HllConditionalActions.GeofencesTest do
       start_supervised!({Watcher, server: server, manual: true})
       assert %{state: :tracking, players: 2} = Watcher.run_once(server.id)
       assert %{points: [_]} = Watcher.trail(server.id, "p2")
+    end
+  end
+
+  describe "the replay" do
+    test "is kept a week, and its sessions follow the layer" do
+      server = server_fixture()
+      t0 = ~U[2026-12-10 20:00:00Z]
+
+      ana = %{
+        id: "1",
+        name: "Ana",
+        team: :allies,
+        role: nil,
+        squad: nil,
+        position: {0.0, 0.0, 0.0}
+      }
+
+      frames = fn at -> for s <- 0..50//10, do: {DateTime.to_unix(at) + s, [ana]} end
+
+      {:ok, _} = Geofences.save_replay(server.id, "foy_warfare", frames.(t0))
+      {:ok, _} = Geofences.save_replay(server.id, "foy_warfare", frames.(DateTime.add(t0, 60)))
+      {:ok, _} = Geofences.save_replay(server.id, "kursk_warfare", frames.(DateTime.add(t0, 120)))
+      assert Geofences.save_replay(server.id, "foy_warfare", []) == :empty
+
+      now = DateTime.add(t0, 1, :day)
+
+      assert [%{layer: "kursk_warfare"}, %{layer: "foy_warfare", from: ^t0}] =
+               Geofences.replay_sessions(server.id, now)
+
+      # A stretch across both layers keeps the one most of it was on.
+      assert %{layer: "foy_warfare", frames: frames} =
+               Geofences.replay(server.id, t0, DateTime.add(t0, 180))
+
+      assert length(frames) == 12
+      assert Geofences.replay(server.id, DateTime.add(t0, -600), DateTime.add(t0, -60)) == nil
+
+      assert Geofences.prune_replays(DateTime.add(t0, 6, :day)) == 0
+      assert Geofences.prune_replays(DateTime.add(t0, 8, :day)) == 3
     end
   end
 

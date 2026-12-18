@@ -21,6 +21,7 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
   alias HllConditionalActions.Servers
   alias HllConditionalActionsWeb.GeofenceLive.Text
 
+  import HllConditionalActionsWeb.CommunityComponents, only: [pill_button: 1]
   import HllConditionalActionsWeb.GeofenceLive.MapCanvas, only: [map_canvas: 1]
 
   @poll_ms 3_000
@@ -137,6 +138,15 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
       page_title={@page_title}
       page_subtitle={gettext("Where every player stands, read from CRCON every few seconds")}
     >
+      <:actions>
+        <.pill_button
+          id="live-map-replay"
+          navigate={~p"/servers/#{@server.id}/replay"}
+          icon="hero-play"
+        >
+          {gettext("Replay")}
+        </.pill_button>
+      </:actions>
       <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <section
           id="live-map"

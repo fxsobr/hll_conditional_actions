@@ -72,6 +72,7 @@ defmodule HllConditionalActionsWeb.MatchLive.Show do
      socket
      |> assign(:match, match)
      |> assign(:area_time, area_time(socket.assigns.server, match))
+     |> assign(:replay, replay_path(socket.assigns.server, match))
      |> assign(:report, MatchReport.build(match, executions))}
   end
 
@@ -92,6 +93,15 @@ defmodule HllConditionalActionsWeb.MatchLive.Show do
   end
 
   defp area_time(_server, _match), do: []
+
+  # The match on the map, when it was recorded.
+  defp replay_path(server, %{started_at: %DateTime{} = from, ended_at: %DateTime{} = to}) do
+    if Geofences.replay?(server.id, from, to) do
+      ~p"/servers/#{server.id}/replay?#{[from: DateTime.to_unix(from), to: DateTime.to_unix(to)]}"
+    end
+  end
+
+  defp replay_path(_server, _match), do: nil
 
   defp roster_players(roster) when is_map(roster), do: Map.values(roster)
   defp roster_players(roster) when is_list(roster), do: roster
@@ -204,6 +214,14 @@ defmodule HllConditionalActionsWeb.MatchLive.Show do
       bell={false}
     >
       <:actions>
+        <.pill_button
+          :if={assigns[:replay] && Accounts.can?(@current_user, :view_rules)}
+          id="match-replay"
+          navigate={@replay}
+          icon="hero-play"
+        >
+          {gettext("Replay on the map")}
+        </.pill_button>
         <.pill_button
           id="match-export"
           type="button"

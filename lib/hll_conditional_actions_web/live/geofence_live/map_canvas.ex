@@ -40,7 +40,10 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
     default: [],
     doc: "`%{mode: :allow | :deny, rects: [Rect], style: :normal | :selected | :muted}`"
 
-  attr :players, :list, default: [], doc: "`%{name, team, position, prohibited?}`, `href`"
+  attr :players, :list,
+    default: [],
+    doc: "`%{name, team, position, prohibited?}`, `href`, `role` (drawn with its icon)"
+
   attr :tool, :string, default: nil, doc: "nil for a map that only shows"
   attr :heat, :list, default: [], doc: "`{x, y}` where players entered"
   attr :trail, :list, default: [], doc: "`{x, y}`, oldest first"
@@ -349,19 +352,33 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
     """
   end
 
+  # CRCON's role icons (`priv/static/images/hll/roles`, MIT), white on
+  # nothing: drawn on a disc of the side's colour.
+  @role_icons ~w(antitank armor armycommander artillery artilleryobserver assault
+                 automaticrifleman crewman engineer gunner heavymachinegunner infantry
+                 medic officer operator recon rifleman sniper spotter support tankcommander)
+
+  @doc false
+  def role_icon(role) when role in @role_icons, do: "/images/hll/roles/#{role}.png"
+  def role_icon(_role), do: nil
+
   attr :player, :map, required: true
   attr :side, :float, required: true
   attr :font, :float, required: true
   attr :labels, :boolean, default: false
 
   defp player_dot(assigns) do
+    icon = role_icon(assigns.player[:role])
+    radius = if icon, do: assigns.side / 80, else: assigns.side / 200
+    assigns = assign(assigns, icon: icon, radius: radius)
+
     ~H"""
-    <g data-player={@player.name}>
+    <g data-player={@player.name} data-role={@icon && @player.role}>
       <circle
         :if={@player[:prohibited?]}
         cx={elem(@player.position, 0)}
         cy={elem(@player.position, 1)}
-        r={@side / 95}
+        r={@radius * 1.6}
         fill="none"
         style="stroke: var(--color-warning)"
         stroke-width="2.5"
@@ -370,7 +387,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
       <circle
         cx={elem(@player.position, 0)}
         cy={elem(@player.position, 1)}
-        r={@side / 200}
+        r={@radius}
         style={"fill: #{team_color(@player.team)}"}
         stroke="#0f100e"
         stroke-width="1.5"
@@ -378,10 +395,19 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
       >
         <title>{@player.name}</title>
       </circle>
+      <image
+        :if={@icon}
+        href={@icon}
+        x={elem(@player.position, 0) - @radius * 0.8}
+        y={elem(@player.position, 1) - @radius * 0.8}
+        width={@radius * 1.6}
+        height={@radius * 1.6}
+        pointer-events="none"
+      />
       <text
         :if={@labels}
         x={elem(@player.position, 0)}
-        y={elem(@player.position, 1) - @side / 140}
+        y={elem(@player.position, 1) - @radius * 1.4}
         text-anchor="middle"
         font-size={@font * 0.6}
         fill="white"
