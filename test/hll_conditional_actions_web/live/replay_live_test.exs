@@ -71,6 +71,9 @@ defmodule HllConditionalActionsWeb.ReplayLiveTest do
     refute has_element?(view, "#replay-off")
     assert has_element?(view, "#replay-clock", "0:00 / 1:50")
     assert has_element?(view, ~s(#replay-players [data-replay-player="Xu"]))
+    # Ana is drawn with the crewman's icon; Xu, with no role, as a dot.
+    assert has_element?(view, ~s(#replay-canvas [data-player="Ana"][data-role="crewman"] image))
+    refute has_element?(view, ~s(#replay-canvas [data-player="Xu"] image))
 
     view |> element("#replay-play") |> render_click()
     assert has_element?(view, "#replay-play", "Pause")
