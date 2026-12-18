@@ -52,7 +52,9 @@ defmodule HllConditionalActions.Balance.Planner do
   `{a, b}` tuples with `a < b`.
 
   Options: `:target_gap` (stop under it, default 10), `:max_moves` (12),
-  `:max_count_gap` (2).
+  `:max_count_gap` (2) and `:lean` (0): points the allies start ahead
+  whoever plays, such as the side the map favours, so the plan evens
+  the averages around it. The gaps returned count it.
 
       iex> alias HllConditionalActions.Balance.Planner
       iex> player = fn id, team, squad, rating -> %{id: id, team: team, squad: squad, rating: rating} end
@@ -69,14 +71,15 @@ defmodule HllConditionalActions.Balance.Planner do
     target = Keyword.get(opts, :target_gap, 10)
     budget = Keyword.get(opts, :max_moves, 12)
     count_gap = Keyword.get(opts, :max_count_gap, 2)
+    lean = Keyword.get(opts, :lean, 0)
 
     units = units(players, partners)
-    before = gap(units)
+    before = gap(units) + lean
 
     {moved_units, _spent} =
       units
       |> Enum.map(&Map.put(&1, :moved?, false))
-      |> step(0, target, budget, count_gap)
+      |> step(0, %{target: target, budget: budget, count_gap: count_gap, lean: lean})
 
     moves = Enum.filter(moved_units, & &1.moved?)
     after_units = Enum.map(moved_units, &Map.delete(&1, :moved?))
@@ -85,7 +88,7 @@ defmodule HllConditionalActions.Balance.Planner do
       allies: average(units, :allies),
       axis: average(units, :axis),
       gap: before,
-      gap_after: gap(after_units),
+      gap_after: gap(after_units) + lean,
       moves: Enum.map(moves, &Map.delete(&1, :moved?))
     }
   end
@@ -141,20 +144,20 @@ defmodule HllConditionalActions.Balance.Planner do
 
   # ── Search ─────────────────────────────────────────────────────────────────
 
-  defp step(units, spent, target, budget, count_gap) do
-    current = gap(units)
+  defp step(units, spent, limits) do
+    current = gap(units) + limits.lean
 
-    if abs(current) < target do
+    if abs(current) < limits.target do
       {units, spent}
     else
-      case best_step(units, spent, budget, count_gap, current) do
+      case best_step(units, spent, limits, current) do
         nil ->
           {units, spent}
 
         {indexes, cost} ->
           units
           |> flip(indexes)
-          |> step(spent + cost, target, budget, count_gap)
+          |> step(spent + cost, limits)
       end
     end
   end
@@ -163,7 +166,8 @@ defmodule HllConditionalActions.Balance.Planner do
   # it, fit the budget and keep the head counts close. Each candidate is
   # judged from the teams' running totals, so a step costs one pass over the
   # pairs of units, not a recount of both teams for every pair.
-  defp best_step(units, spent, budget, count_gap, current) do
+  defp best_step(units, spent, limits, current) do
+    %{budget: budget, count_gap: count_gap, lean: lean} = limits
     totals = totals(units)
     allowed_count = max(count_gap, abs(totals.allies.n - totals.axis.n))
 
@@ -173,7 +177,7 @@ defmodule HllConditionalActions.Balance.Planner do
     singles =
       for {u, i} <- candidates,
           spent + u.size <= budget,
-          do: {[i], u.size, after_moving(totals, [u])}
+          do: {[i], u.size, after_moving(totals, [u], lean)}
 
     pairs =
       for {u, i} <- candidates,
@@ -181,7 +185,7 @@ defmodule HllConditionalActions.Balance.Planner do
           i < j,
           u.team != v.team,
           spent + u.size + v.size <= budget,
-          do: {[i, j], u.size + v.size, after_moving(totals, [u, v])}
+          do: {[i, j], u.size + v.size, after_moving(totals, [u, v], lean)}
 
     (singles ++ pairs)
     |> Enum.filter(fn {_indexes, _cost, {gap_after, count_gap_after}} ->
@@ -204,8 +208,9 @@ defmodule HllConditionalActions.Balance.Planner do
     end)
   end
 
-  # |gap| and head count gap once these units changed team.
-  defp after_moving(totals, moving) do
+  # |gap| (with the allies' lean) and head count gap once these units
+  # changed team.
+  defp after_moving(totals, moving, lean) do
     totals =
       Enum.reduce(moving, totals, fn u, acc ->
         acc
@@ -216,7 +221,7 @@ defmodule HllConditionalActions.Balance.Planner do
     %{allies: a, axis: x} = totals
 
     gap =
-      if a.n > 0 and x.n > 0, do: abs(a.sum / a.n - x.sum / x.n), else: 0.0
+      if a.n > 0 and x.n > 0, do: abs(a.sum / a.n - x.sum / x.n + lean), else: 0.0
 
     {gap, abs(a.n - x.n)}
   end

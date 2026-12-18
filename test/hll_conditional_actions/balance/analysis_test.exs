@@ -186,6 +186,21 @@ defmodule HllConditionalActions.Balance.AnalysisTest do
     assert %{covered: 1, favourite_won: 1.0} = by.(:win)
     # A lean under a point is no lean.
     assert %{covered: 1} = by.(:map)
+    assert %{covered: 1, favourite_won: 1.0} = by.(:warmup_map)
+  end
+
+  test "the side the map favours counts in the gap, and the plan evens around it" do
+    # Even teams on a map that leans hard to the allies.
+    leaning = match("1", 0, 80, :allies, players(4, 4)) |> Map.put(:map_gap, 200.0)
+
+    off = Analysis.replay([leaning], MapSet.new(), %{"trigger_gap" => "35", "map_weight" => "0"})
+    assert off.rules.gap.fired == 0
+
+    on = Analysis.replay([leaning], MapSet.new(), %{"trigger_gap" => "35"})
+    assert on.params["map_weight"] == 100
+    assert %{fired: 1, moved: moved} = on.rules.gap
+    assert moved > 0
+    assert on.rules.gap.gap_after < on.rules.gap.gap_before
   end
 
   test "a fast 5-0 is dominant even with fewer kills, when asked" do

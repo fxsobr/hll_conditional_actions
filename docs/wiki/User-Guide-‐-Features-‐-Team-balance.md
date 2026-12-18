@@ -170,7 +170,7 @@ Two sources of matches:
 
 The average rating hides a team of a few stars and many beginners: it reads
 as even with a team of steady players. The simulator reads the same matches
-eight ways:
+nine ways:
 
 - **Average rating** — what the balance uses
 - **Average and the 15 best of each side** — half and half (Squad's
@@ -179,12 +179,14 @@ eight ways:
   counts 1450, 1600 or 1900 (Battlefield's AdKats weighs its stars far more
   than linearly)
 
-Those five read the teams as they finished the match. Three more read only
+Those five read the teams as they finished the match. Four more read only
 the players on the server when the warmup ended — what the balance can know
 when it decides:
 
 - **Average rating, warmup teams** — the balance rating, on the warmup
   teams
+- **Average rating and the side the map favours, warmup teams** — the
+  same, with the map's lean added (see below)
 - **The side the map favours** — no players at all, only how often each
   side has won on that map
 - **Win rating by situation, warmup teams** — see below
@@ -224,6 +226,25 @@ unlike the *History* source it is never flattered by the result. Only in the
 simulator; the real decision keeps the balance rating. In December 2026 it
 foresaw the winner at the warmup in about two thirds of the matches,
 slightly less often than the balance rating on CAV #1.
+
+#### The side the map favours
+
+Some maps lean hard to one side: on CAV's servers the Allies won 70% of
+Hurtgen Forest and 64% of Omaha Beach, but 29% of Kursk (Sep-Dec 2026).
+The win rating learns each map's lean from the results before the match,
+starting from five wins each way, so a map seen a few times leans little.
+
+*The side the map favours counts (%)* (100 by default) adds that lean to
+the gap the rules read, in balance rating points, and the plans even the
+teams around it: on a map the Allies win 60% of the time, the Axis are
+left about 22 points stronger. 0 turns it off. One point of balance rating
+at the warmup was worth 0.018 in the log-odds of winning on CAV's 498
+warmups of Nov-Dec 2026; that turns the lean into points.
+
+On CAV #1's last 30 days (Measured live), adding the map raised how often
+the stronger side won from 68.7% to 69.2%, the most uneven quarter from
+77.6% to 81.6%, and the fast matches caught there from 28% to 31%. Only in
+the simulator; the real decision does not count the map.
 
 *Players above 1000 count more (%)* replays the balance with that weight:
 the gaps, the trigger and the plans all use it, so the plans break the stars
