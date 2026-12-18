@@ -15,7 +15,12 @@
 - [When an area is on](#when-an-area-is-on)
 - [What happens to a player inside](#what-happens-to-a-player-inside)
 - [Test mode and the event log](#test-mode-and-the-event-log)
+- [Ready-made areas](#ready-made-areas)
+- [Repeat offenders](#repeat-offenders)
+- [Discord notices](#discord-notices)
+- [Live map, heat map and trails](#live-map-heat-map-and-trails)
 - [Turning an area on from a rule](#turning-an-area-on-from-a-rule)
+- [Areas in rules](#areas-in-rules)
 - [Every server](#every-server)
 - [CRCON permissions](#crcon-permissions)
 - [Where the map data comes from](#where-the-map-data-comes-from)
@@ -48,6 +53,8 @@ what, on which maps, and what happens. Beside it, its state:
 | Always on | The area applies whenever the module runs |
 | On until 14:32 | A rule (or **Turn on for 30 min**) turned it on |
 | Waits for a rule | Off until one of the rules listed under it turns it on |
+| Waits for the score | On only while a side leads by enough points |
+| Waits for the player count | On only while the server is under a player count |
 | No rule turns it on | It waits for a rule, but no rule of this server names it: **Create one** |
 | Not on this map | It is limited to maps or a mode the server is not playing |
 | Disabled | Turned off by hand |
@@ -140,6 +147,14 @@ to go back to the server's.
   keeps it on for some minutes. A rule that runs every minute while the
   server has fewer than 40 players keeps the area on while seeding, and it
   turns itself off a few minutes after the rule stops matching.
+- **While a side is far ahead on points**: on while one side leads by the
+  points set or more (3 is 4-1), off again when the gap closes. With
+  **Who: the side ahead on points**, it keeps the winners out of the
+  losers' last sector, where they spawn.
+- **While the server is seeding**: on while there are fewer players than
+  the number set, off by itself once the server fills.
+
+The score and the player count are read from CRCON every 15 seconds.
 
 The page also has **Turn on for 30 min** and **Turn off** for testing.
 
@@ -160,6 +175,20 @@ the record*.
 Players on the spawn screen, the sides the area does not cover, and the
 exemptions (VIPs, flags, player ids) are left alone.
 
+**Roles**: tick roles to have only them break the area, such as Crewman
+and Tank Commander for "tanks out of the last sector". None ticked means
+everyone.
+
+**Who spawns inside** (a garrison or outpost left in the area):
+
+| Option | Effect |
+|---|---|
+| Like anyone | The clock keeps running from the first entry |
+| Full time again | Every spawn inside gives the whole *seconds to leave* again |
+| Only warn | Warned, never killed, for that life; walking out and back in counts as usual |
+
+A spawn is a player seen on the spawn screen and then inside the area.
+
 ## Test mode and the event log
 
 **What happened** lists the latest events live: entries, warnings, kills,
@@ -168,6 +197,54 @@ and kicks are marked *test*: nothing reached the game.
 
 Turn test mode off only after the log shows the area catches the right
 players. Events are kept for 14 days.
+
+**Had it been live, in the last 24 h** sums up what test mode recorded:
+entries, warnings, kills, kicks and bans, how many players, and who
+entered most, each linking to the player's page.
+
+## Ready-made areas
+
+**Ready-made areas** on the page of a server creates an area from a
+template, then opens it in the editor to check before it is used:
+
+| Template | What it is |
+|---|---|
+| Seeding: enemy's last sector | Nobody enters the enemy's last sector while under 40 players |
+| Seeding: up to the middle sector | Nobody goes past the middle sector while under 40 players |
+| Spawn camping from 4-1 | The side ahead by 3 or more keeps out of the enemy's last sector |
+| Tanks out of the last sector | Tank crews keep out of the enemy's last sector, infantry may go |
+
+They are built on sectors and Warfare, so they fit every map.
+
+## Repeat offenders
+
+Under *Time between kills, kick, repeat offenders…* in the editor: count
+the times a player broke **this server's** areas over the last days, and
+kick instead of kill from offense N, or ban for some hours from offense M.
+Each entry counts once. Test mode entries count only in test mode, so
+testing never bans anyone for real.
+
+## Discord notices
+
+In the module settings, pick a Discord webhook to be told of kills, kicks
+and bans, with the area, the player and the cell. **Also the ones of test
+mode** sends the simulated ones too, marked *test mode*.
+
+## Live map, heat map and trails
+
+- **Live map** (button on the page, and a tab under Rules) shows every
+  player on the map, read every 3 seconds, with the areas that are on.
+  Clicking a player opens their page; the search rings a player; **Names**
+  labels everyone. The squads are listed by side.
+- **Where they entered** on the map of the page shows where players
+  crossed into areas over 14 days, on the map picked.
+- **Trail**: a player's page shows where they went over the last 5
+  minutes, and the time they spent in forbidden areas over 14 days. The
+  match report has the time inside per player.
+
+Trails need the positions read: the module reads them while an area is
+on, or always with **Keep reading positions with no area on** in the
+settings.
 
 
 ## Turning an area on from a rule
@@ -184,6 +261,27 @@ nothing until the area is copied (see below).
 
 Both act on the server, not on a player, and do nothing in a rule's test
 mode beyond recording what they would have done.
+
+## Areas in rules
+
+- Trigger **Player enters a map area**: fires once per entry into an
+  area that is on, in test mode too, with the fields *Map area entered
+  (key)* and *Spawned inside the area*. An area set to only record works
+  as a trigger without punishing anyone.
+- Condition **Map areas the player is in**: the names in rules of the
+  areas the player breaks where they stand, by the drawing alone, whether
+  the area is on or not. Use **contains** with the name.
+
+Example: "do not destroy the static HQ vehicles unless your team attacks
+the last sector". Draw an area over the HQ (only record, or off), then a
+rule: **Player destroys a vehicle**, if *Map areas the player is in*
+contains `hq` and *Their team attacks the enemy's last sector* is no, then
+warn or punish. The vehicle trigger comes from the player's count of
+destroyed vehicles, within about ten seconds, so the position is where
+the player stood then, not where the vehicle was.
+
+The review queue shows where the player stood when a rule acted, on the
+map with the server's areas.
 
 ## Every server
 

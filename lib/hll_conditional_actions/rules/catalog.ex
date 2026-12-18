@@ -35,6 +35,7 @@ defmodule HllConditionalActions.Rules.Catalog do
     chat_command: %{scope: :player},
     team_switch: %{scope: :player},
     vehicle_destroyed: %{scope: :player},
+    geofence_entered: %{scope: :player},
     match_start: %{scope: :all_players},
     match_end: %{scope: :all_players},
     periodic: %{scope: :all_players}
@@ -83,6 +84,7 @@ defmodule HllConditionalActions.Rules.Catalog do
     is_vip: %{group: :player, type: :boolean},
     player_role: %{group: :player, type: :string, options: :roles},
     player_team: %{group: :player, type: :string, options: :teams},
+    player_geofences: %{group: :player, type: :list},
     player_unit_name: %{group: :player, type: :string},
     is_squad_leader: %{group: :squad, type: :boolean},
     is_commander: %{group: :squad, type: :boolean},
@@ -164,7 +166,9 @@ defmodule HllConditionalActions.Rules.Catalog do
     event_action: %{group: :event, type: :string},
     strikes: %{group: :general, type: :integer},
     command: %{group: :event, type: :string, requires: [:chat_command]},
-    command_args: %{group: :event, type: :string, requires: [:chat_command]}
+    command_args: %{group: :event, type: :string, requires: [:chat_command]},
+    geofence_key: %{group: :event, type: :string, requires: [:geofence_entered]},
+    spawned_inside: %{group: :event, type: :boolean, requires: [:geofence_entered]}
   ]
 
   @days_of_week ~w(monday tuesday wednesday thursday friday saturday sunday)

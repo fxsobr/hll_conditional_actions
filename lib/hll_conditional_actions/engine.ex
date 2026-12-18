@@ -368,6 +368,8 @@ defmodule HllConditionalActions.Engine do
         key -> Map.put(base, "event_key", key)
       end
 
+    base = where(base, context)
+
     if Escalation.escalating?(rule) and context.player_id do
       Map.merge(base, %{
         "step" => Escalation.step_index(rule, context.player_id) + 1,
@@ -377,6 +379,21 @@ defmodule HllConditionalActions.Engine do
       base
     end
   end
+
+  # Where the player stood on the map when the rule acted, so a review can
+  # show it: the layer and the point, in game centimetres.
+  defp where(trace, %{player: %{"world_position" => %{"x" => x, "y" => y}}, gamestate: gamestate})
+       when is_number(x) and is_number(y) and (x != 0 or y != 0) and is_map(gamestate) do
+    case get_in(gamestate, ["current_map", "id"]) do
+      layer when is_binary(layer) ->
+        Map.put(trace, "where", %{"layer" => layer, "x" => x, "y" => y})
+
+      _unknown ->
+        trace
+    end
+  end
+
+  defp where(trace, _context), do: trace
 
   defp trace_value(nil), do: nil
   defp trace_value(value) when is_binary(value), do: String.slice(value, 0, 200)

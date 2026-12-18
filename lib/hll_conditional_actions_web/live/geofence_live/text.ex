@@ -12,8 +12,8 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Text do
 
   @doc "Who must keep out or stay inside what, as one sentence."
   @spec rule(Fence.t()) :: String.t()
-  def rule(%Fence{boundary: boundary, teams: teams}) do
-    who = who(teams)
+  def rule(%Fence{boundary: boundary, teams: teams} = fence) do
+    who = who(teams) <> roles(fence.roles)
 
     case zones(boundary) do
       [zone] ->
@@ -68,7 +68,47 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Text do
   @spec who(String.t() | nil) :: String.t()
   def who("allies"), do: gettext("The Allies")
   def who("axis"), do: gettext("The Axis")
+  def who("leading"), do: gettext("The side ahead on points")
   def who(_both), do: gettext("Both sides")
+
+  @doc "The roles an area applies to, after who: \" (tank crews)\"."
+  @spec roles([String.t()] | nil) :: String.t()
+  def roles(roles) when roles in [nil, []], do: ""
+
+  def roles(roles) do
+    if Enum.sort(roles) == ["crewman", "tankcommander"],
+      do: " " <> gettext("(tank crews)"),
+      else: " (" <> Enum.map_join(roles, ", ", &role_name/1) <> ")"
+  end
+
+  @doc "A role by the name the game gives it."
+  @spec role_name(String.t()) :: String.t()
+  def role_name(role) do
+    case HllConditionalActions.Games.Profile.fetch_role(
+           HllConditionalActions.Games.profile!(:hll),
+           role
+         ) do
+      {:ok, %{label: label}} -> label
+      :error -> role
+    end
+  end
+
+  @doc "When an area that turns itself on does so."
+  @spec activation(Fence.t()) :: String.t()
+  def activation(%Fence{activation: "score", min_lead: lead}),
+    do: gettext("on while a side leads by %{lead} or more", lead: lead)
+
+  def activation(%Fence{activation: "players", max_players: n}),
+    do: gettext("on while under %{count} players", count: n)
+
+  def activation(%Fence{activation: "always"}), do: gettext("always on")
+  def activation(_fence), do: gettext("on while a rule keeps it on")
+
+  @doc "What happens to a player who spawns inside."
+  @spec spawn_inside(String.t() | nil) :: String.t() | nil
+  def spawn_inside("grace"), do: gettext("who spawns inside gets the full time again")
+  def spawn_inside("warn"), do: gettext("who spawns inside is only warned")
+  def spawn_inside(_same), do: nil
 
   @doc "A game mode by its name in the game."
   @spec mode_label(String.t() | nil) :: String.t()

@@ -4,9 +4,16 @@ defmodule HllConditionalActions.Geofences.Fence do
 
     * `key` - what rules call it by (`"lastcap"`), unique on the server
     * `boundary` - a `HllConditionalActions.Geofence.Boundary`, stored as data
-    * `activation` - `"always"`, or `"rules"`: only while a rule keeps it on
-      (`active_until`, see `HllConditionalActions.Geofences.activate/4`)
-    * `teams` - `"both"`, `"allies"` or `"axis"`
+    * `activation` - `"always"`; `"rules"`: only while a rule keeps it on
+      (`active_until`, see `HllConditionalActions.Geofences.activate/4`);
+      `"score"`: while one side leads by `min_lead` points or more;
+      `"players"`: while the server has fewer than `max_players` players
+    * `teams` - `"both"`, `"allies"`, `"axis"` or `"leading"` (the side
+      ahead on points; nobody while the score is level)
+    * `roles` - only players in these roles break it; empty means everyone
+    * `spawn_inside` - a player who spawns inside (a garrison left there):
+      `"same"` as anyone else, `"grace"` the grace starts over from the
+      spawn, `"warn"` only warned for that life
     * `action` - `"observe"` (only records), `"warn"` (warns every
       `cooldown_seconds`) or `"punish"` (warns, and kills once
       `grace_seconds` are over)
@@ -16,6 +23,10 @@ defmodule HllConditionalActions.Geofences.Fence do
     * `reset_after_seconds` - time out of the area that clears the record
     * `tolerance_cm` - benefit of the doubt at the edges
     * `message` - the warning; `{area}`, `{seconds}` and `{cell}` are filled in
+    * `repeat_days`, `repeat_kick_at`, `repeat_ban_at`, `ban_hours` - repeat
+      offenders: counting the times a player broke the server's areas in the
+      last `repeat_days`, the `repeat_kick_at`-th time kicks instead of
+      killing and the `repeat_ban_at`-th bans for `ban_hours`
   """
 
   use Ecto.Schema
@@ -25,9 +36,10 @@ defmodule HllConditionalActions.Geofences.Fence do
   alias HllConditionalActions.Geofence.Boundary
   alias HllConditionalActions.Rules.Exemptions
 
-  @activations ~w(always rules)
-  @teams ~w(both allies axis)
+  @activations ~w(always rules score players)
+  @teams ~w(both allies axis leading)
   @actions ~w(observe warn punish)
+  @spawn_inside ~w(same grace warn)
 
   @type t :: %__MODULE__{}
 
@@ -48,6 +60,14 @@ defmodule HllConditionalActions.Geofences.Fence do
     field :kick_after, :integer
     field :reset_after_seconds, :integer, default: 120
     field :tolerance_cm, :integer, default: 200
+    field :roles, {:array, :string}, default: []
+    field :spawn_inside, :string, default: "same"
+    field :min_lead, :integer, default: 3
+    field :max_players, :integer, default: 40
+    field :repeat_days, :integer
+    field :repeat_kick_at, :integer
+    field :repeat_ban_at, :integer
+    field :ban_hours, :integer, default: 24
     embeds_one :exemptions, Exemptions, on_replace: :update
 
     timestamps(type: :utc_datetime)
@@ -56,6 +76,15 @@ defmodule HllConditionalActions.Geofences.Fence do
   def activations, do: @activations
   def teams, do: @teams
   def actions, do: @actions
+  def spawn_inside_options, do: @spawn_inside
+
+  @doc "The fields an area is made of, as a copy or a template takes them."
+  def copied_fields do
+    [:key, :name, :enabled, :activation, :boundary, :teams, :action, :message] ++
+      [:grace_seconds, :warning_count, :cooldown_seconds, :kick_after] ++
+      [:reset_after_seconds, :tolerance_cm, :roles, :spawn_inside, :min_lead] ++
+      [:max_players, :repeat_days, :repeat_kick_at, :repeat_ban_at, :ban_hours]
+  end
 
   @doc "Builds a changeset for the form; `boundary` may be a map or JSON."
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
@@ -63,22 +92,10 @@ defmodule HllConditionalActions.Geofences.Fence do
     {attrs, json_error} = decode_boundary(attrs)
 
     fence
-    |> cast(attrs, [
-      :key,
-      :name,
-      :enabled,
-      :activation,
-      :boundary,
-      :teams,
-      :action,
-      :message,
-      :grace_seconds,
-      :warning_count,
-      :cooldown_seconds,
-      :kick_after,
-      :reset_after_seconds,
-      :tolerance_cm
-    ])
+    |> cast(attrs, copied_fields())
+    |> update_change(:roles, fn roles ->
+      roles |> Enum.reject(&(&1 in [nil, ""])) |> Enum.uniq()
+    end)
     |> update_change(:key, &(&1 |> String.trim() |> String.downcase()))
     |> validate_required(
       if(json_error,
@@ -94,6 +111,13 @@ defmodule HllConditionalActions.Geofences.Fence do
     |> validate_inclusion(:activation, @activations)
     |> validate_inclusion(:teams, @teams)
     |> validate_inclusion(:action, @actions)
+    |> validate_inclusion(:spawn_inside, @spawn_inside)
+    |> validate_number(:min_lead, greater_than_or_equal_to: 1, less_than_or_equal_to: 4)
+    |> validate_number(:max_players, greater_than_or_equal_to: 2, less_than_or_equal_to: 100)
+    |> validate_number(:repeat_days, greater_than_or_equal_to: 1, less_than_or_equal_to: 14)
+    |> validate_number(:repeat_kick_at, greater_than_or_equal_to: 2, less_than_or_equal_to: 50)
+    |> validate_number(:repeat_ban_at, greater_than_or_equal_to: 2, less_than_or_equal_to: 50)
+    |> validate_number(:ban_hours, greater_than_or_equal_to: 1, less_than_or_equal_to: 720)
     |> validate_number(:grace_seconds, greater_than_or_equal_to: 0, less_than_or_equal_to: 600)
     |> validate_number(:warning_count, greater_than_or_equal_to: 1, less_than_or_equal_to: 10)
     |> validate_number(:cooldown_seconds, greater_than_or_equal_to: 5, less_than_or_equal_to: 600)
@@ -124,7 +148,9 @@ defmodule HllConditionalActions.Geofences.Fence do
   def boundary(_fence), do: nil
 
   @doc """
-  Whether the area is being enforced at `now`.
+  Whether the area is being enforced at `now`. Areas that follow the score
+  or the player count need `game`, what the server says right now
+  (`allied_score`, `axis_score`, `players`); without it they are off.
 
       iex> alias HllConditionalActions.Geofences.Fence
       iex> now = ~U[2026-12-17 20:00:00Z]
@@ -133,15 +159,60 @@ defmodule HllConditionalActions.Geofences.Fence do
       ...>  Fence.active?(%Fence{activation: "rules", active_until: nil}, now),
       ...>  Fence.active?(%Fence{activation: "always", enabled: false}, now)}
       {true, true, false, false}
+      iex> game = %{allied_score: 4, axis_score: 1, players: 30}
+      iex> {Fence.active?(%Fence{activation: "score", min_lead: 3}, now, game),
+      ...>  Fence.active?(%Fence{activation: "score", min_lead: 4}, now, game),
+      ...>  Fence.active?(%Fence{activation: "players", max_players: 40}, now, game),
+      ...>  Fence.active?(%Fence{activation: "players", max_players: 40}, now)}
+      {true, false, true, false}
   """
-  @spec active?(t(), DateTime.t()) :: boolean()
-  def active?(%__MODULE__{enabled: false}, _now), do: false
-  def active?(%__MODULE__{activation: "always"}, _now), do: true
+  @spec active?(t(), DateTime.t(), map() | nil) :: boolean()
+  def active?(fence, now, game \\ nil)
+  def active?(%__MODULE__{enabled: false}, _now, _game), do: false
+  def active?(%__MODULE__{activation: "always"}, _now, _game), do: true
 
-  def active?(%__MODULE__{active_until: %DateTime{} = until}, now),
+  def active?(%__MODULE__{activation: "score"} = fence, _now, %{} = game) do
+    case lead(game) do
+      {_side, lead} -> lead >= fence.min_lead
+      nil -> false
+    end
+  end
+
+  def active?(%__MODULE__{activation: "players"} = fence, _now, %{players: players})
+      when is_integer(players),
+      do: players < fence.max_players
+
+  def active?(%__MODULE__{activation: "rules", active_until: %DateTime{} = until}, now, _game),
     do: DateTime.compare(until, now) == :gt
 
-  def active?(_fence, _now), do: false
+  def active?(_fence, _now, _game), do: false
+
+  @doc """
+  Whether the area turns itself on and off from what happens in the game
+  (the score, the player count), so it can only be told live.
+  """
+  @spec conditional?(t()) :: boolean()
+  def conditional?(%__MODULE__{activation: activation}), do: activation in ~w(score players)
+
+  @doc """
+  The side ahead on points and by how much, or nil when level or unknown.
+
+      iex> HllConditionalActions.Geofences.Fence.lead(%{allied_score: 1, axis_score: 4})
+      {:axis, 3}
+      iex> HllConditionalActions.Geofences.Fence.lead(%{allied_score: 2, axis_score: 2})
+      nil
+  """
+  @spec lead(map() | nil) :: {:allies | :axis, pos_integer()} | nil
+  def lead(%{allied_score: allied, axis_score: axis})
+      when is_integer(allied) and is_integer(axis) do
+    cond do
+      allied > axis -> {:allies, allied - axis}
+      axis > allied -> {:axis, axis - allied}
+      true -> nil
+    end
+  end
+
+  def lead(_game), do: nil
 
   @doc """
   The warning a player reads.

@@ -173,6 +173,7 @@ defmodule HllConditionalActionsWeb.Router do
       live "/servers/:server_id/geofences", GeofenceLive.Index, :index
       live "/servers/:server_id/geofences/new", GeofenceLive.Index, :new
       live "/servers/:server_id/geofences/:id/edit", GeofenceLive.Index, :edit
+      live "/servers/:server_id/live-map", LiveMapLive, :show
       live "/servers/:server_id/attention", AttentionLive, :index
       live "/servers/:server_id/tickets", TicketLive.Index, :index
       live "/servers/:server_id/tickets/settings", TicketLive.Settings, :edit

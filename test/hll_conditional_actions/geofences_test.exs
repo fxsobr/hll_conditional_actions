@@ -12,7 +12,8 @@ defmodule HllConditionalActions.GeofencesTest do
   alias HllConditionalActions.Geofences.Watcher
 
   doctest HllConditionalActions.Geofences.Live
-  doctest HllConditionalActions.Geofences, only: [key_from_name: 1]
+  doctest HllConditionalActions.Geofences, only: [key_from_name: 1, template: 2]
+  doctest HllConditionalActions.Geofences.Notify
   alias HllConditionalActions.Rules.Action
 
   setup :set_req_test_to_shared
@@ -220,7 +221,13 @@ defmodule HllConditionalActions.GeofencesTest do
         result =
           case conn.request_path do
             "/api/get_gamestate" ->
-              %{"current_map" => %{"id" => "kursk_warfare"}}
+              %{
+                "current_map" => %{"id" => "kursk_warfare"},
+                "allied_score" => 4,
+                "axis_score" => 1,
+                "num_allied_players" => 20,
+                "num_axis_players" => 15
+              }
 
             "/api/get_detailed_players" ->
               %{
@@ -230,6 +237,8 @@ defmodule HllConditionalActions.GeofencesTest do
                     "player_id" => "p1",
                     "name" => "Ana",
                     "team" => "allies",
+                    "role" => "Crewman",
+                    "unit_name" => "Able",
                     "world_position" => %{"x" => 0.0, "y" => 80_000.0, "z" => 0.0}
                   },
                   # Axis at home there: allowed.
@@ -309,6 +318,176 @@ defmodule HllConditionalActions.GeofencesTest do
       # The watcher reloads on the broadcast; a call after it sees the change.
       _ = Geofences.status(server.id)
       assert %{state: :watching, inside: 1} = Watcher.run_once(server.id)
+    end
+
+    test "an entry is recorded where it happened, and the trail and reading kept", %{
+      server: server
+    } do
+      {:ok, _} = Geofences.create_fence(server.id, fence_attrs(%{"action" => "observe"}))
+      start_supervised!({Watcher, server: server, manual: true})
+      Watcher.run_once(server.id)
+
+      assert [%{kind: "entered", x: +0.0, y: 80_000.0}] = Geofences.list_events(server.id)
+
+      assert %{layer: "kursk_warfare", points: [{_at, +0.0, 80_000.0}]} =
+               Watcher.trail(server.id, "p1")
+
+      assert Watcher.trail(server.id, "p3") == nil
+
+      assert %{game: %{allied_score: 4, players: 35}, players: [_, _, _]} =
+               Watcher.reading(server.id)
+    end
+
+    test "areas that follow the score or the player count", %{server: server} do
+      {:ok, _} =
+        Geofences.create_fence(
+          server.id,
+          fence_attrs(%{"activation" => "score", "min_lead" => 4, "action" => "observe"})
+        )
+
+      start_supervised!({Watcher, server: server, manual: true})
+      # 4-1 is a lead of 3: not enough.
+      assert %{state: :idle} = Watcher.run_once(server.id)
+
+      [fence] = Geofences.list_fences(server.id)
+      {:ok, _} = Geofences.update_fence(fence, %{min_lead: 3})
+      _ = Geofences.status(server.id)
+      assert %{state: :watching, inside: 1} = Watcher.run_once(server.id)
+
+      {:ok, _} = Geofences.update_fence(fence, %{activation: "players", max_players: 30})
+      _ = Geofences.status(server.id)
+      assert %{state: :idle} = Watcher.run_once(server.id)
+
+      {:ok, _} =
+        Geofences.update_fence(Geofences.get_fence(server.id, fence.id), %{max_players: 40})
+
+      _ = Geofences.status(server.id)
+      assert %{state: :watching} = Watcher.run_once(server.id)
+    end
+
+    test "only the roles picked, and the side ahead", %{server: server} do
+      {:ok, _} =
+        Geofences.create_fence(
+          server.id,
+          fence_attrs(%{"roles" => ["rifleman"], "action" => "observe"})
+        )
+
+      start_supervised!({Watcher, server: server, manual: true})
+      assert %{inside: 0} = Watcher.run_once(server.id)
+
+      [fence] = Geofences.list_fences(server.id)
+      {:ok, _} = Geofences.update_fence(fence, %{roles: ["crewman"], teams: "leading"})
+      _ = Geofences.status(server.id)
+      # The Allies lead 4-1: Ana, a crewman, is covered.
+      assert %{inside: 1} = Watcher.run_once(server.id)
+    end
+
+    test "a repeat offender is kicked instead of killed", %{server: server} do
+      {:ok, fence} =
+        Geofences.create_fence(
+          server.id,
+          fence_attrs(%{"repeat_days" => 7, "repeat_kick_at" => 2})
+        )
+
+      Geofences.record(fence, "entered", simulated: true, player_id: "p1", player_name: "Ana")
+      start_supervised!({Watcher, server: server, manual: true})
+      Watcher.run_once(server.id)
+
+      assert [%{kind: "kicked", simulated: true}, %{kind: "entered"} | _] =
+               Geofences.list_events(server.id)
+    end
+
+    test "with track_always it reads positions even with no area on", %{server: server} do
+      {:ok, _} =
+        Geofences.save_settings(Geofences.get_settings(server.id), %{track_always: true})
+
+      start_supervised!({Watcher, server: server, manual: true})
+      assert %{state: :tracking, players: 2} = Watcher.run_once(server.id)
+      assert %{points: [_]} = Watcher.trail(server.id, "p2")
+    end
+  end
+
+  describe "templates, summaries and stats" do
+    test "a template is created, and again under a new key" do
+      server = server_fixture()
+
+      assert {:ok, %Fence{key: "tanks", roles: ["crewman", "tankcommander"]}} =
+               Geofences.create_from_template(server.id, "tanks_last_sector", "Tanks")
+
+      assert {:ok, %Fence{key: "tanks-2", name: "Tanks 2"}} =
+               Geofences.create_from_template(server.id, "tanks_last_sector", "Tanks")
+
+      for template <- Geofences.templates() do
+        assert {:ok, _} = Geofences.create_from_template(server.id, template, template)
+      end
+    end
+
+    test "summary, offenses, entry points and time inside" do
+      server = server_fixture()
+      {:ok, fence} = Geofences.create_fence(server.id, fence_attrs())
+      now = DateTime.utc_now()
+
+      for _ <- 1..2,
+          do:
+            Geofences.record(fence, "entered",
+              simulated: true,
+              player_id: "p1",
+              player_name: "Ana",
+              layer: "kursk_warfare",
+              x: 10,
+              y: 20
+            )
+
+      Geofences.record(fence, "entered", simulated: true, player_id: "p2", player_name: "Xu")
+      Geofences.record(fence, "punished", simulated: true, player_id: "p1", player_name: "Ana")
+      Geofences.record(fence, "left", simulated: false, player_id: "p1", seconds: 40)
+      Geofences.record(fence, "left", simulated: false, player_id: "p1", seconds: 20)
+
+      since = DateTime.add(now, -60)
+
+      assert %{
+               counts: %{"entered" => 3, "punished" => 1},
+               players: 2,
+               top: [%{player_id: "p1", name: "Ana", entries: 2} | _]
+             } = Geofences.summary(server.id, since, simulated: true)
+
+      assert %{"p1" => [_, _], "p2" => [_]} = Geofences.offenses(server.id, true)
+      assert Geofences.offenses(server.id, false) == %{}
+      assert [{10.0, 20.0}, {10.0, 20.0}] = Geofences.entry_points(server.id, "kursk", since)
+      assert Geofences.entry_points(server.id, "foy", since) == []
+
+      assert %{seconds: 60, episodes: 2, areas: [%{name: "Lastcap", seconds: 60}]} =
+               Geofences.player_time("p1")
+
+      assert %{"p1" => 60} = Geofences.time_between(server.id, since, DateTime.add(now, 60))
+      # The episode ends are not listed as things that happened.
+      refute Enum.any?(Geofences.list_events(server.id), &(&1.kind == "left"))
+    end
+
+    test "the areas a player breaks where they stand, for rules" do
+      server = server_fixture()
+      {:ok, _} = Geofences.create_fence(server.id, fence_attrs(%{"enabled" => true}))
+
+      inside = %{"team" => "allies", "world_position" => %{"x" => 0.0, "y" => 80_000.0}}
+      outside = %{"team" => "allies", "world_position" => %{"x" => 0.0, "y" => 10_000.0}}
+
+      assert Geofences.areas_at(server.id, :hll, "kursk_warfare", inside) == ["lastcap"]
+      assert Geofences.areas_at(server.id, :hll, "kursk_warfare", outside) == []
+      assert Geofences.areas_at(server.id, :hll, nil, inside) == []
+
+      context = %Context{
+        profile: nil,
+        trigger: :geofence_entered,
+        server: server,
+        player: inside,
+        gamestate: %{"current_map" => %{"id" => "kursk_warfare"}},
+        event: %{geofence: "lastcap", spawned: true}
+      }
+
+      alias HllConditionalActions.Engine.Evaluator
+      assert Evaluator.field_value(:player_geofences, context) == ["lastcap"]
+      assert Evaluator.field_value(:geofence_key, context) == "lastcap"
+      assert Evaluator.field_value(:spawned_inside, context) == true
     end
   end
 end

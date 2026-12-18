@@ -45,6 +45,7 @@ defmodule HllConditionalActionsWeb.BenchComponents do
   def trigger_phrase(:chat_command), do: gettext("the player types a command")
   def trigger_phrase(:team_switch), do: gettext("the player switches team")
   def trigger_phrase(:vehicle_destroyed), do: gettext("the player destroys a vehicle")
+  def trigger_phrase(:geofence_entered), do: gettext("the player enters a map area")
   def trigger_phrase(:match_start), do: gettext("a match starts")
   def trigger_phrase(:match_end), do: gettext("a match ends")
   def trigger_phrase(:periodic), do: gettext("every few seconds")

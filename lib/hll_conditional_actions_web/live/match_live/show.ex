@@ -20,6 +20,7 @@ defmodule HllConditionalActionsWeb.MatchLive.Show do
     only: [mode_label: 1, result_text: 1]
 
   alias HllConditionalActions.Accounts
+  alias HllConditionalActions.Geofences
   alias HllConditionalActions.Matches
   alias HllConditionalActions.MatchHistory
   alias HllConditionalActions.MatchReport
@@ -70,10 +71,31 @@ defmodule HllConditionalActionsWeb.MatchLive.Show do
     {:noreply,
      socket
      |> assign(:match, match)
+     |> assign(:area_time, area_time(socket.assigns.server, match))
      |> assign(:report, MatchReport.build(match, executions))}
   end
 
   def handle_async(:match, _failed, socket), do: {:noreply, assign(socket, :error?, true)}
+
+  # Who spent time inside the map areas during the match, longest first.
+  defp area_time(server, %{started_at: %DateTime{} = from, ended_at: %DateTime{} = to} = match) do
+    names =
+      for player <- roster_players(match.roster),
+          into: %{},
+          do: {player["player_id"], player["name"]}
+
+    server.id
+    |> Geofences.time_between(from, DateTime.add(to, 60))
+    |> Enum.filter(fn {_id, seconds} -> seconds > 0 end)
+    |> Enum.map(fn {id, seconds} -> %{player_id: id, name: names[id] || id, seconds: seconds} end)
+    |> Enum.sort_by(& &1.seconds, :desc)
+  end
+
+  defp area_time(_server, _match), do: []
+
+  defp roster_players(roster) when is_map(roster), do: Map.values(roster)
+  defp roster_players(roster) when is_list(roster), do: roster
+  defp roster_players(_roster), do: []
 
   @impl Phoenix.LiveView
   def handle_event("team", %{"value" => team}, socket) when team in ~w(all allies axis),
@@ -237,6 +259,8 @@ defmodule HllConditionalActionsWeb.MatchLive.Show do
           <.best_squads squads={@report.squads} />
           <.rules_fired report={@report} server={@server} />
         </div>
+
+        <.area_time :if={assigns[:area_time] not in [nil, []]} rows={@area_time} />
 
         <.scoreboard
           match={@match}
@@ -669,6 +693,35 @@ defmodule HllConditionalActionsWeb.MatchLive.Show do
       row.count == 1 -> gettext("executed · %{time}", time: clock(local(row.last_at, server)))
       true -> gettext("executed")
     end
+  end
+
+  attr :rows, :list, required: true
+
+  defp area_time(assigns) do
+    ~H"""
+    <section
+      id="match-area-time"
+      aria-label={gettext("Time inside forbidden map areas")}
+      class="flex flex-col gap-1 rounded-[1.75rem] bg-base-100 px-[1.375rem] py-5"
+    >
+      <h2 class="mb-2 font-display text-[1.25rem] font-semibold">
+        {gettext("Time inside forbidden map areas")}
+      </h2>
+      <.link
+        :for={row <- Enum.take(@rows, 10)}
+        navigate={~p"/players/#{row.player_id}"}
+        class="flex items-center gap-3 rounded-xl px-2.5 py-[0.4375rem] hover:bg-secondary"
+      >
+        <span class="min-w-0 flex-1 truncate text-sm">{row.name}</span>
+        <span class="font-mono text-[0.8125rem] text-subtle">
+          {gettext("%{minutes} min %{seconds} s",
+            minutes: div(row.seconds, 60),
+            seconds: rem(row.seconds, 60)
+          )}
+        </span>
+      </.link>
+    </section>
+    """
   end
 
   # ── Scoreboard ─────────────────────────────────────────────────────────────

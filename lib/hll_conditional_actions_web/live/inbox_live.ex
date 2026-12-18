@@ -1022,6 +1022,8 @@ defmodule HllConditionalActionsWeb.InboxLive do
   attr :current_user, :map, required: true
 
   defp item_detail(assigns) do
+    assigns = assign(assigns, :where, where(assigns.item))
+
     ~H"""
     <section
       id="inbox-item"
@@ -1070,6 +1072,18 @@ defmodule HllConditionalActionsWeb.InboxLive do
         </div>
       </dl>
 
+      <div :if={@where} id="inbox-item-where" class="flex flex-col gap-1.5">
+        <HllConditionalActionsWeb.GeofenceLive.MapCanvas.map_canvas
+          id="inbox-item-map"
+          layer={@where.layer}
+          zones={@where.zones}
+          marks={[%{position: @where.point, label: @where.cell}]}
+        />
+        <span class="text-xs text-muted">
+          {gettext("Where the player stood when the rule acted, with the server's map areas.")}
+        </span>
+      </div>
+
       <div class="flex flex-wrap items-center gap-2">
         <.link
           navigate={AttentionLive.item_path(@item)}
@@ -1100,6 +1114,34 @@ defmodule HllConditionalActionsWeb.InboxLive do
     </section>
     """
   end
+
+  # Where a player under review stood when the rule acted, if the rule saw
+  # it: the layer, the point and the server's map areas there.
+  defp where(%{kind: :review, subject: %{execution: %{trace: %{"where" => where}} = execution}}) do
+    with %{"layer" => id, "x" => x, "y" => y} <- where,
+         %{} = layer <- HllConditionalActions.Geofence.Maps.layer(:hll, id) do
+      zones =
+        for fence <- HllConditionalActions.Geofences.list_fences(execution.server_id),
+            fence.enabled,
+            boundary = HllConditionalActions.Geofences.Fence.boundary(fence),
+            team <- [:allies, :axis],
+            {:ok, resolved} <- [HllConditionalActions.Geofence.resolve(boundary, layer, team)],
+            zone <- resolved.zones,
+            uniq: true,
+            do: %{mode: zone.mode, rects: zone.rects, style: :normal}
+
+      %{
+        layer: layer,
+        point: {x, y},
+        cell: HllConditionalActions.Geofence.Grid.cell_at(layer, {x, y}),
+        zones: zones
+      }
+    else
+      _unknown -> nil
+    end
+  end
+
+  defp where(_item), do: nil
 
   # The facts of an item worth a glance, each with where it leads.
   defp facts(%{kind: :stream_down, subject: %{server: server}}),

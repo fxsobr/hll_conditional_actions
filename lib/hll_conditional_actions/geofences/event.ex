@@ -3,15 +3,17 @@ defmodule HllConditionalActions.Geofences.Event do
   Something a map area did or saw. `kind` is one of:
 
     * `"entered"` - a player went into a forbidden area (once per episode)
-    * `"warned"`, `"punished"`, `"kicked"` - what was done, or with
-      `simulated` what would have been done
+    * `"warned"`, `"punished"`, `"kicked"`, `"banned"` - what was done, or
+      with `simulated` what would have been done
+    * `"left"` - the episode ended; `seconds` is how long the player was
+      inside
     * `"failed"` - CRCON refused or did not answer
     * `"activated"`, `"deactivated"` - a rule or an admin turned it on or off
   """
 
   use Ecto.Schema
 
-  @kinds ~w(entered warned punished kicked failed activated deactivated)
+  @kinds ~w(entered warned punished kicked banned failed left activated deactivated)
 
   @type t :: %__MODULE__{}
 
@@ -26,6 +28,9 @@ defmodule HllConditionalActions.Geofences.Event do
     field :layer, :string
     field :cell, :string
     field :detail, :string
+    field :x, :float
+    field :y, :float
+    field :seconds, :integer
 
     timestamps(type: :utc_datetime, updated_at: false)
   end

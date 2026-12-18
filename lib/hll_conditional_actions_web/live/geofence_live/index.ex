@@ -21,6 +21,8 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   on_mount {HllConditionalActionsWeb.UserAuth, {:ensure_permission, :view_rules}}
 
   alias HllConditionalActions.Accounts
+  alias HllConditionalActions.Discord
+  alias HllConditionalActions.Games
   alias HllConditionalActions.Geofence
   alias HllConditionalActions.Geofence.Boundary
   alias HllConditionalActions.Geofence.Grid
@@ -37,6 +39,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   import HllConditionalActionsWeb.CommunityComponents, only: [pill_button: 1]
 
   @events 100
+  @heat_days 14
   @tools ~w(cell ninth sector rect)
   @live_ms 3_000
 
@@ -61,7 +64,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
          |> assign(:base, ~p"/servers/#{server.id}/geofences")
          |> assign(:can_manage?, Accounts.can?(user, :manage_rules))
          |> assign(:maps, map_options())
-         |> assign(selected: nil, settings_open?: false)
+         |> assign(selected: nil, settings_open?: false, heat?: false, heat: [], heat_map: nil)
+         |> assign(:roles, role_options(server))
+         |> assign(:webhooks, Discord.webhook_options())
          |> assign(editing: nil, form: nil, simple?: true, key_touched?: true)
          |> assign(zone: nil, fence_params: %{}, json_text: "", tool: "cell")
          |> assign(live?: connected?(socket), follow_live?: true, polling?: false, live: nil)
@@ -131,6 +136,26 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     |> assign(:settings_form, to_form(Geofences.change_settings(settings), as: :settings))
     |> assign(:status, Geofences.status(server.id))
     |> assign(:now, DateTime.utc_now())
+    |> assign_summary()
+  end
+
+  # What the areas did, or in test mode would have done, over the last day.
+  defp assign_summary(socket) do
+    since = DateTime.add(DateTime.utc_now(), -1, :day)
+    simulated = socket.assigns.settings.dry_run
+
+    assign(
+      socket,
+      :summary,
+      Geofences.summary(socket.assigns.server.id, since, simulated: simulated)
+    )
+  end
+
+  defp role_options(server) do
+    case Games.fetch_profile(server.game) do
+      {:ok, profile} -> Games.Profile.role_options(profile)
+      :error -> []
+    end
   end
 
   # ── Events ─────────────────────────────────────────────────────────────────
@@ -207,6 +232,32 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     {:noreply, load(socket)}
   end
 
+  def handle_event("template", %{"template" => template}, socket) do
+    if socket.assigns.can_manage? and template in Geofences.templates() do
+      case Geofences.create_from_template(
+             socket.assigns.server.id,
+             template,
+             template_name(template)
+           ) do
+        {:ok, fence} ->
+          {:noreply,
+           socket
+           |> put_flash(:info, gettext("Area created from the template. Check it and save."))
+           |> load()
+           |> push_patch(to: "#{socket.assigns.base}/#{fence.id}/edit")}
+
+        {:error, _changeset} ->
+          {:noreply, put_flash(socket, :error, gettext("Could not create the area."))}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("heat", _params, socket) do
+    {:noreply, socket |> update(:heat?, &(!&1)) |> assign(:heat_map, nil) |> load_heat()}
+  end
+
   def handle_event("toggle_settings", _params, socket),
     do: {:noreply, update(socket, :settings_open?, &(!&1))}
 
@@ -250,7 +301,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                ),
              else: socket
 
-        {:noreply, assign(socket, :selected, selected)}
+        {:noreply, socket |> assign(:selected, selected) |> load_heat()}
     end
   end
 
@@ -258,7 +309,11 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   def handle_event("preview", %{"preview" => %{"layer" => layer}}, socket) do
     if Maps.layer(:hll, layer),
-      do: {:noreply, assign(socket, preview_layer: layer, follow_live?: false, layer_note: nil)},
+      do:
+        {:noreply,
+         socket
+         |> assign(preview_layer: layer, follow_live?: false, layer_note: nil)
+         |> load_heat()},
       else: {:noreply, socket}
   end
 
@@ -359,7 +414,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
     if socket.assigns.live?, do: Process.send_after(self(), :poll_live, @live_ms)
 
-    {:noreply, socket |> assign(live: live, polling?: false) |> follow(live)}
+    {:noreply, socket |> assign(live: live, polling?: false) |> follow(live) |> load_heat()}
   end
 
   # The first read decides the map shown: the server's, unless the area being
@@ -396,13 +451,37 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   defp fallback_layer(_assigns), do: first_layer(nil, "warfare").id
 
   defp read_live(server) do
-    with {:ok, layer} <- Live.layer(server),
+    with {:ok, game} <- Live.game(server),
          {:ok, players} <- Live.players(server) do
-      %{layer: layer, players: Enum.filter(players, &Live.placed?/1), error: nil}
+      %{layer: game.layer, game: game, players: Enum.filter(players, &Live.placed?/1), error: nil}
     else
-      {:error, error} -> %{layer: nil, players: [], error: error}
+      {:error, error} -> %{layer: nil, game: nil, players: [], error: error}
     end
   end
+
+  # What the server says right now - the score, the player count - for the
+  # areas that follow them: the page's own reading, or the watcher's.
+  defp game_now(assigns) do
+    (assigns[:live] && assigns.live[:game]) || (assigns[:status] && assigns.status[:game])
+  end
+
+  # Where players entered the areas on the map shown, over the events kept.
+  defp load_heat(%{assigns: %{heat?: true}} = socket) do
+    case preview_layer(socket.assigns) do
+      %{map: map} when map != socket.assigns.heat_map ->
+        since = DateTime.add(DateTime.utc_now(), -@heat_days, :day)
+
+        assign(socket,
+          heat: Geofences.entry_points(socket.assigns.server.id, map, since),
+          heat_map: map
+        )
+
+      _same_or_none ->
+        socket
+    end
+  end
+
+  defp load_heat(socket), do: socket
 
   # ── Form ───────────────────────────────────────────────────────────────────
 
@@ -682,7 +761,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     others =
       for fence <- assigns.fences,
           fence.id != editing.id,
-          Fence.active?(fence, assigns.now),
+          Fence.active?(fence, assigns.now, game_now(assigns)),
           boundary = Fence.boundary(fence),
           do: area(fence, boundary, :muted)
 
@@ -695,6 +774,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
             name: Ecto.Changeset.get_field(changeset, :name) || "",
             boundary: boundary,
             teams: Ecto.Changeset.get_field(changeset, :teams),
+            roles: Ecto.Changeset.get_field(changeset, :roles) || [],
             tolerance: Ecto.Changeset.get_field(changeset, :tolerance_cm) || 0,
             style: :selected
           }
@@ -708,7 +788,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   defp drawn_areas(assigns) do
     for fence <- assigns.fences,
-        Fence.active?(fence, assigns.now) or fence.id == assigns.selected,
+        Fence.active?(fence, assigns.now, game_now(assigns)) or fence.id == assigns.selected,
         boundary = Fence.boundary(fence),
         do: area(fence, boundary, if(fence.id == assigns.selected, do: :selected, else: :normal))
   end
@@ -718,6 +798,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
       name: fence.name,
       boundary: boundary,
       teams: fence.teams,
+      roles: fence.roles || [],
       tolerance: fence.tolerance_cm,
       style: style
     }
@@ -779,6 +860,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
       zones: zones,
       reasons: reasons,
       players: players,
+      heat: if(assigns[:heat?], do: assigns.heat, else: []),
       current?: current == layer.id,
       current: current && Maps.layer(:hll, current),
       drawn?: drawn != []
@@ -793,7 +875,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
             area.style != :muted,
             team in sides(area.teams),
             {:ok, resolved} <- [Geofence.resolve(area.boundary, layer, team)],
-            do: {area.name, resolved, area.tolerance}
+            do: {area.name, resolved, area.tolerance, area.roles}
 
       {team, resolved}
     end
@@ -801,9 +883,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   defp mark(player, checks) do
     breaking =
-      Enum.find_value(Map.get(checks, player.team, []), fn {name, resolved, tolerance} ->
+      Enum.find_value(Map.get(checks, player.team, []), fn {name, resolved, tolerance, roles} ->
         state = Geofence.evaluate(resolved, player.position, tolerance_cm: tolerance).state
-        if state == :prohibited, do: name
+        if state == :prohibited and (roles == [] or player[:role] in roles), do: name
       end)
 
     player
@@ -928,6 +1010,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
           server={@server}
           settings={@settings}
           new?={is_nil(@editing.id)}
+          roles={@roles}
         />
       </div>
     </Layouts.app>
@@ -938,6 +1021,8 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     assigns =
       assign(assigns,
         view: map_view(assigns),
+        game: game_now(assigns),
+        heat_days: @heat_days,
         missing: missing_permissions(assigns.server)
       )
 
@@ -950,8 +1035,21 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
       page_title={@page_title}
       page_subtitle={gettext("Parts of the map a side must keep out of, or stay inside")}
     >
-      <:actions :if={@can_manage?}>
-        <.pill_button id="geofence-new" patch={"#{@base}/new"} primary icon="hero-plus">
+      <:actions>
+        <.pill_button
+          id="geofence-live-map"
+          navigate={~p"/servers/#{@server.id}/live-map"}
+          icon="hero-map"
+        >
+          {gettext("Live map")}
+        </.pill_button>
+        <.pill_button
+          :if={@can_manage?}
+          id="geofence-new"
+          patch={"#{@base}/new"}
+          primary
+          icon="hero-plus"
+        >
           {gettext("New area")}
         </.pill_button>
       </:actions>
@@ -964,6 +1062,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
           fences={@fences}
           now={@now}
           live={@live}
+          game={@game}
           can_manage?={@can_manage?}
         />
 
@@ -990,6 +1089,26 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
               min="1"
               max="10"
               label={gettext("Read positions every (seconds)")}
+              no_margin
+            />
+            <.input
+              field={@settings_form[:webhook_id]}
+              type="select"
+              prompt={gettext("Nobody")}
+              options={@webhooks}
+              label={gettext("Tell Discord of kills, kicks and bans")}
+              no_margin
+            />
+            <.input
+              field={@settings_form[:notify_simulated]}
+              type="checkbox"
+              label={gettext("Also the ones of test mode")}
+              no_margin
+            />
+            <.input
+              field={@settings_form[:track_always]}
+              type="checkbox"
+              label={gettext("Keep reading positions with no area on (live map, trails)")}
               no_margin
             />
             <.button type="submit" variant="outline" label={gettext("Save")} />
@@ -1027,10 +1146,46 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                 )}
               </p>
 
+              <details
+                :if={@can_manage?}
+                id="geofence-templates"
+                class="group rounded-2xl border border-dashed border-base-300"
+                data-keep-attrs="open"
+                open={@fences == []}
+              >
+                <summary class="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-[0.8125rem] font-semibold [&::-webkit-details-marker]:hidden">
+                  <.icon name="hero-sparkles" class="size-4 text-accent" />
+                  <span class="flex-1">{gettext("Ready-made areas")}</span>
+                  <.icon
+                    name="hero-chevron-down"
+                    class="size-4 text-muted transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div class="flex flex-col gap-1.5 border-t border-base-300 p-2">
+                  <button
+                    :for={template <- Geofences.templates()}
+                    id={"geofence-template-#{template}"}
+                    type="button"
+                    phx-click="template"
+                    phx-value-template={template}
+                    class="flex flex-col items-start gap-0.5 rounded-xl px-2.5 py-2 text-left hover:bg-secondary"
+                  >
+                    <span class="text-[0.8125rem] font-semibold">{template_name(template)}</span>
+                    <span class="text-xs text-muted">{template_text(template)}</span>
+                  </button>
+                  <p class="px-2.5 pb-1 text-xs text-muted">
+                    {gettext(
+                      "It opens in the editor to check before it is used; copy it to the other servers on Map areas."
+                    )}
+                  </p>
+                </div>
+              </details>
+
               <.area_card
                 :for={fence <- @fences}
                 fence={fence}
                 now={@now}
+                game={@game}
                 selected?={fence.id == @selected}
                 rules={Map.get(@rules_by_key, fence.key, [])}
                 layer={@view && @view.layer}
@@ -1039,6 +1194,8 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                 server={@server}
               />
             </section>
+
+            <.summary_card summary={@summary} dry_run={@settings.dry_run} />
 
             <section
               id="geofence-events"
@@ -1077,7 +1234,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                     <span class="text-muted">· {event.geofence_name}</span>
                   </span>
                   <span
-                    :if={event.simulated and event.kind in ~w(warned punished kicked)}
+                    :if={event.simulated and event.kind in ~w(warned punished kicked banned)}
                     class="rounded-full bg-accent/13 px-2 py-0.5 text-[0.6875rem] font-semibold text-accent"
                   >
                     {gettext("test")}
@@ -1105,6 +1262,16 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                   />
                   {gettext("Players live")}
                 </label>
+                <label class="flex items-center gap-2 text-[0.8125rem] text-subtle">
+                  <input
+                    id="geofence-map-heat"
+                    type="checkbox"
+                    checked={@heat?}
+                    phx-click="heat"
+                    class="size-4 accent-[var(--color-primary)]"
+                  />
+                  {gettext("Where they entered (%{days} days)", days: @heat_days)}
+                </label>
               </div>
               <.map_body id="geofence-map" view={@view} team={:both} tool={nil} note={@layer_note} />
               <.legend live?={@live?} />
@@ -1129,12 +1296,13 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   attr :fences, :list, required: true
   attr :now, :any, required: true
   attr :live, :map, default: nil
+  attr :game, :map, default: nil
   attr :can_manage?, :boolean, required: true
 
   defp status_strip(assigns) do
     assigns =
       assign(assigns,
-        active: Enum.count(assigns.fences, &Fence.active?(&1, assigns.now)),
+        active: Enum.count(assigns.fences, &Fence.active?(&1, assigns.now, assigns.game)),
         players: assigns.view && length(assigns.view.players),
         inside: assigns.view && Enum.count(assigns.view.players, & &1.prohibited?),
         current: assigns.view && assigns.view.current
@@ -1190,6 +1358,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   attr :fence, :map, required: true
   attr :now, :any, required: true
+  attr :game, :map, default: nil
   attr :selected?, :boolean, default: false
   attr :rules, :list, default: []
   attr :layer, :any, default: nil
@@ -1203,7 +1372,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
     assigns =
       assign(assigns,
-        on?: Fence.active?(fence, assigns.now),
+        on?: Fence.active?(fence, assigns.now, assigns.game),
         mode: zone.mode,
         here?: is_nil(assigns.layer) or fits?(zone, assigns.layer)
       )
@@ -1244,6 +1413,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
       </div>
       <p class={["text-[0.8125rem] leading-snug", if(@on?, do: "text-subtle", else: "text-muted")]}>
         {Text.rule(@fence)} · {Text.scope(@fence)} · {Text.action(@fence)}
+        <span :if={Fence.conditional?(@fence)}>· {Text.activation(@fence)}</span>
+        <span :if={Text.spawn_inside(@fence.spawn_inside)}>· {Text.spawn_inside(@fence.spawn_inside)}</span>
+        <span :if={@fence.repeat_days}>· {repeat_text(@fence)}</span>
       </p>
       <p
         :if={@fence.activation == "rules" and @rules != []}
@@ -1331,6 +1503,14 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         </.pill>
       <% @fence.activation == "always" -> %>
         <.pill tone="live" class="h-6 px-2.5 text-[0.6875rem]">{gettext("Always on")}</.pill>
+      <% Fence.conditional?(@fence) and @on? -> %>
+        <.pill tone="live" class="h-6 px-2.5 text-[0.6875rem]">{gettext("On now")}</.pill>
+      <% Fence.conditional?(@fence) -> %>
+        <.pill tone="neutral" dot={false} class="h-6 px-2.5 text-[0.6875rem]">
+          {if @fence.activation == "score",
+            do: gettext("Waits for the score"),
+            else: gettext("Waits for the player count")}
+        </.pill>
       <% @on? -> %>
         <.pill tone="live" class="h-6 px-2.5 text-[0.6875rem]">
           {gettext("On until")}
@@ -1397,6 +1577,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         team={@team}
         zones={@view.zones}
         players={@view.players}
+        heat={@view[:heat] || []}
         tool={@tool}
       />
     <% else %>
@@ -1417,6 +1598,67 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     do: gettext("The server is on a map without geometry; pick the one to show.")
 
   defp layer_note(_note), do: ""
+
+  attr :summary, :map, required: true
+  attr :dry_run, :boolean, required: true
+
+  defp summary_card(assigns) do
+    counts = assigns.summary.counts
+    assigns = assign(assigns, count: &Map.get(counts, &1, 0))
+
+    ~H"""
+    <section
+      id="geofence-summary"
+      class="flex flex-col gap-2.5 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
+    >
+      <header class="flex flex-col gap-0.5">
+        <h2 class="font-display text-lg font-semibold">
+          {if @dry_run,
+            do: gettext("Had it been live, in the last 24 h"),
+            else: gettext("In the last 24 h")}
+        </h2>
+        <p :if={@dry_run} class="text-xs text-muted">
+          {gettext("What test mode recorded, to decide whether to turn it off.")}
+        </p>
+      </header>
+      <div class="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <div
+          :for={
+            {kind, label} <- [
+              {"entered", gettext("entries")},
+              {"warned", gettext("warnings")},
+              {"punished", gettext("kills")},
+              {"kicked", gettext("kicks")},
+              {"banned", gettext("bans")}
+            ]
+          }
+          data-summary={kind}
+          class="flex flex-col rounded-xl bg-secondary px-2.5 py-2"
+        >
+          <strong class="font-display text-lg font-semibold tabular-nums">{@count.(kind)}</strong>
+          <span class="text-[0.6875rem] text-muted">{label}</span>
+        </div>
+        <div data-summary="players" class="flex flex-col rounded-xl bg-secondary px-2.5 py-2">
+          <strong class="font-display text-lg font-semibold tabular-nums">{@summary.players}</strong>
+          <span class="text-[0.6875rem] text-muted">{gettext("players")}</span>
+        </div>
+      </div>
+      <div :if={@summary.top != []} class="flex flex-col gap-1">
+        <span class="text-xs text-muted">{gettext("Who entered most")}</span>
+        <.link
+          :for={row <- @summary.top}
+          navigate={~p"/players/#{row.player_id}"}
+          class="flex items-center gap-2 text-[0.8125rem] hover:underline"
+        >
+          <span class="min-w-0 flex-1 truncate font-semibold">{row.name || row.player_id}</span>
+          <span class="tabular-nums text-subtle">
+            {ngettext("%{count} entry", "%{count} entries", row.entries)}
+          </span>
+        </.link>
+      </div>
+    </section>
+    """
+  end
 
   attr :live?, :boolean, required: true
 
@@ -1529,6 +1771,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   attr :server, :map, required: true
   attr :settings, :any, required: true
   attr :new?, :boolean, required: true
+  attr :roles, :list, default: []
 
   defp fence_form(assigns) do
     changeset = assigns.form.source
@@ -1538,7 +1781,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         teams: Ecto.Changeset.get_field(changeset, :teams) || "both",
         activation: Ecto.Changeset.get_field(changeset, :activation) || "rules",
         action: Ecto.Changeset.get_field(changeset, :action) || "warn",
-        key: Ecto.Changeset.get_field(changeset, :key)
+        key: Ecto.Changeset.get_field(changeset, :key),
+        picked_roles: Ecto.Changeset.get_field(changeset, :roles) || [],
+        spawn_inside: Ecto.Changeset.get_field(changeset, :spawn_inside) || "same"
       )
 
     ~H"""
@@ -1580,11 +1825,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                 name="fence[teams]"
                 label={gettext("For")}
                 value={@teams}
-                options={[
-                  {gettext("Both"), "both"},
-                  {gettext("Allies"), "allies"},
-                  {gettext("Axis"), "axis"}
-                ]}
+                options={team_options()}
               />
             </div>
           </div>
@@ -1594,13 +1835,44 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
               name="fence[teams]"
               label={gettext("For")}
               value={@teams}
-              options={[
-                {gettext("Both"), "both"},
-                {gettext("Allies"), "allies"},
-                {gettext("Axis"), "axis"}
-              ]}
+              options={team_options()}
             />
           </div>
+
+          <details id="geofence-roles" class="group relative" data-keep-attrs="open">
+            <summary class="flex cursor-pointer list-none flex-col gap-1.5 [&::-webkit-details-marker]:hidden">
+              <span class="pc-label">{gettext("Roles")}</span>
+              <span class="flex h-11 items-center rounded-xl border border-base-300 bg-base-100 px-3 text-sm">
+                <span class="flex-1 truncate">
+                  {if @picked_roles == [],
+                    do: gettext("Every role"),
+                    else: Enum.map_join(@picked_roles, ", ", &Text.role_name/1)}
+                </span>
+                <.icon
+                  name="hero-chevron-down"
+                  class="size-4 text-muted transition-transform group-open:rotate-180"
+                />
+              </span>
+            </summary>
+            <div class="mt-1.5 grid max-h-60 grid-cols-2 gap-1 overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-2">
+              <input type="hidden" name="fence[roles][]" value="" />
+              <label
+                :for={{label, value} <- @roles}
+                class="flex items-center gap-2 rounded-lg px-2 py-1 text-[0.8125rem] hover:bg-secondary"
+              >
+                <input
+                  type="checkbox"
+                  name="fence[roles][]"
+                  value={value}
+                  checked={value in @picked_roles}
+                />
+                {label}
+              </label>
+            </div>
+            <p class="mt-1 text-xs text-muted">
+              {gettext("Only these roles break the area; none ticked means everyone.")}
+            </p>
+          </details>
 
           <div :if={@simple?} id="geofence-marked" class="flex flex-wrap items-center gap-1.5">
             <span class="mr-1 text-xs text-muted">{gettext("Marked on the map")}</span>
@@ -1792,6 +2064,78 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                 </.link>
               </div>
             </div>
+            <div
+              id="geofence-activation-score"
+              class={[
+                "flex flex-col gap-2 rounded-2xl border p-3",
+                if(@activation == "score",
+                  do: "border-primary/50 bg-primary/5",
+                  else: "border-base-300"
+                )
+              ]}
+            >
+              <label class={[
+                "flex cursor-pointer items-center gap-2 text-[0.8125rem]",
+                @activation == "score" && "font-semibold"
+              ]}>
+                <input
+                  type="radio"
+                  name="fence[activation]"
+                  value="score"
+                  checked={@activation == "score"}
+                />
+                {gettext("While a side is far ahead on points")}
+              </label>
+              <p
+                :if={@activation == "score"}
+                class="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-subtle"
+              >
+                {gettext("On while one side leads by")}
+                <.sentence_number
+                  field={@form[:min_lead]}
+                  min="1"
+                  max="4"
+                  label={gettext("Points ahead")}
+                />
+                {gettext("points or more (3 is 4-1). Off again when the gap closes.")}
+              </p>
+            </div>
+            <div
+              id="geofence-activation-players"
+              class={[
+                "flex flex-col gap-2 rounded-2xl border p-3",
+                if(@activation == "players",
+                  do: "border-primary/50 bg-primary/5",
+                  else: "border-base-300"
+                )
+              ]}
+            >
+              <label class={[
+                "flex cursor-pointer items-center gap-2 text-[0.8125rem]",
+                @activation == "players" && "font-semibold"
+              ]}>
+                <input
+                  type="radio"
+                  name="fence[activation]"
+                  value="players"
+                  checked={@activation == "players"}
+                />
+                {gettext("While the server is seeding")}
+              </label>
+              <p
+                :if={@activation == "players"}
+                class="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-subtle"
+              >
+                {gettext("On while there are fewer than")}
+                <.sentence_number
+                  field={@form[:max_players]}
+                  min="2"
+                  max="100"
+                  label={gettext("Players")}
+                />
+                {gettext("players; off by itself once it fills.")}
+              </p>
+            </div>
           </div>
         </.step>
 
@@ -1846,6 +2190,21 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
             help_text={gettext("{area}, {seconds} and {cell} are filled in.")}
             no_margin
           />
+          <div :if={@action != "observe"} class="flex flex-col gap-1.5">
+            <span class="text-xs text-muted">
+              {gettext("Who spawns inside (a garrison left there)")}
+            </span>
+            <.segmented
+              name="fence[spawn_inside]"
+              label={gettext("Who spawns inside")}
+              value={@spawn_inside}
+              options={[
+                {gettext("Like anyone"), "same"},
+                {gettext("Full time again"), "grace"},
+                {gettext("Only warn"), "warn"}
+              ]}
+            />
+          </div>
         </.step>
 
         <details
@@ -1857,7 +2216,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
             <span class="flex flex-1 flex-col gap-0.5">
               <span class="text-[0.8125rem] font-semibold">{gettext("More options")}</span>
               <span class="text-xs text-muted">
-                {gettext("Time between kills, kick, edge tolerance and who is exempt")}
+                {gettext(
+                  "Time between kills, kick, repeat offenders, edge tolerance and who is exempt"
+                )}
               </span>
             </span>
             <.icon
@@ -1899,6 +2260,47 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
               label={gettext("Tolerance at the edges (cm)")}
               no_margin
             />
+            <fieldset
+              :if={@action == "punish"}
+              id="geofence-repeat"
+              class="grid gap-3 sm:col-span-2 sm:grid-cols-4"
+            >
+              <legend class="mb-1 text-xs text-muted">
+                {gettext("Repeat offenders: counting the times a player broke this server's areas")}
+              </legend>
+              <.input
+                field={@form[:repeat_days]}
+                type="number"
+                min="1"
+                max="14"
+                label={gettext("Over the last days (empty: off)")}
+                no_margin
+              />
+              <.input
+                field={@form[:repeat_kick_at]}
+                type="number"
+                min="2"
+                max="50"
+                label={gettext("Kick instead of kill from time")}
+                no_margin
+              />
+              <.input
+                field={@form[:repeat_ban_at]}
+                type="number"
+                min="2"
+                max="50"
+                label={gettext("Ban from time")}
+                no_margin
+              />
+              <.input
+                field={@form[:ban_hours]}
+                type="number"
+                min="1"
+                max="720"
+                label={gettext("Ban hours")}
+                no_margin
+              />
+            </fieldset>
             <fieldset class="grid gap-3 sm:col-span-2 sm:grid-cols-3">
               <legend class="mb-1 text-xs text-muted">{gettext("Never applies to")}</legend>
               <.input
@@ -2042,12 +2444,62 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   defp kind_text("warned"), do: gettext("was warned")
   defp kind_text("punished"), do: gettext("was killed")
   defp kind_text("kicked"), do: gettext("was kicked")
+  defp kind_text("banned"), do: gettext("was banned")
+  defp kind_text("left"), do: gettext("left")
   defp kind_text("failed"), do: gettext("failed")
   defp kind_text("activated"), do: gettext("Turned on")
   defp kind_text("deactivated"), do: gettext("Turned off")
   defp kind_text(other), do: other
 
-  defp kind_tone(kind) when kind in ~w(punished kicked failed), do: "text-error"
+  defp kind_tone(kind) when kind in ~w(punished kicked banned failed), do: "text-error"
   defp kind_tone("warned"), do: "text-warning"
   defp kind_tone(_kind), do: "text-subtle"
+
+  defp team_options do
+    [
+      {gettext("Both"), "both"},
+      {gettext("Allies"), "allies"},
+      {gettext("Axis"), "axis"},
+      {gettext("Who leads"), "leading"}
+    ]
+  end
+
+  defp repeat_text(fence) do
+    parts =
+      [
+        fence.repeat_kick_at &&
+          gettext("kicks on offense %{n}", n: fence.repeat_kick_at),
+        fence.repeat_ban_at &&
+          gettext("bans %{hours} h on offense %{n}",
+            n: fence.repeat_ban_at,
+            hours: fence.ban_hours
+          )
+      ]
+      |> Enum.filter(& &1)
+
+    gettext("repeat offenders over %{days} days: %{what}",
+      days: fence.repeat_days,
+      what: if(parts == [], do: gettext("counted only"), else: Enum.join(parts, ", "))
+    )
+  end
+
+  defp template_name("seeding_last_sector"), do: gettext("Seeding: enemy's last sector")
+  defp template_name("seeding_middle"), do: gettext("Seeding: up to the middle sector")
+  defp template_name("spawn_camping"), do: gettext("Spawn camping from 4-1")
+  defp template_name("tanks_last_sector"), do: gettext("Tanks out of the last sector")
+
+  defp template_text("seeding_last_sector"),
+    do: gettext("Nobody enters the enemy's last sector while under 40 players.")
+
+  defp template_text("seeding_middle"),
+    do: gettext("Nobody goes past the middle sector while under 40 players.")
+
+  defp template_text("spawn_camping"),
+    do:
+      gettext(
+        "The side ahead by 3 or more keeps out of the enemy's last sector, where the losers spawn."
+      )
+
+  defp template_text("tanks_last_sector"),
+    do: gettext("Tank crews keep out of the enemy's last sector, infantry may go.")
 end
