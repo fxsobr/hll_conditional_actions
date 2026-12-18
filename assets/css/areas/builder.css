@@ -27,7 +27,7 @@
   --bench-signal-line: #9cc23a;
   --bench-signal-tint: #f3f8df;
   --bench-signal-mark: #6e9a00;
-  --bench-axis: #e0782f;
+  --bench-axis: #b0221c;
   --bench-error: #c23b32;
   --bench-discord: #1f66b8;
   --bench-discord-tint: #e5eef9;
@@ -81,7 +81,7 @@
   --bench-signal-line: rgba(210, 243, 107, 0.5);
   --bench-signal-tint: rgba(210, 243, 107, 0.08);
   --bench-signal-mark: #d2f36b;
-  --bench-axis: #ff9f5a;
+  --bench-axis: #f25555;
   --bench-error: #ff7b72;
   --bench-discord: #8cc4ff;
   --bench-discord-tint: rgba(140, 196, 255, 0.14);

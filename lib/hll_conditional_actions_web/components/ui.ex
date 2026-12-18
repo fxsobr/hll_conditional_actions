@@ -1475,7 +1475,7 @@ defmodule HllConditionalActionsWeb.Ui do
   end
 
   @doc """
-  A team's name or number in its colour: blue for the Allies, orange for the
+  A team's name or number in its colour: blue for the Allies, red for the
   Axis. `team` takes the CRCON spelling (`allies`/`axis`).
   """
   attr :team, :string, required: true

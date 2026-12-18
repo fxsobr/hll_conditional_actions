@@ -26,7 +26,7 @@
 
    A toned olive-neutral ground, one signal colour (lime) for what asks for
    action or is live, lavender for the engine and simulation, and the two
-   teams in blue (Allies) and orange (Axis) so they differ in lightness too.
+   teams in blue (Allies) and red (Axis), as the game shows them.
    Bricolage Grotesque for titles and big numbers, Schibsted Grotesk for the
    interface, JetBrains Mono for ids, times and logs.
 
@@ -240,7 +240,7 @@
   --tone-error: #c23b32;
 
   --tone-allies: #1f66b8;
-  --tone-axis: #b8561a;
+  --tone-axis: #b0221c;
   --tone-engine: #6b55c9;
 
   --text-secondary-tone: #4f5148;
@@ -315,7 +315,7 @@
   --tone-error: #ff7b72;
 
   --tone-allies: #8cc4ff;
-  --tone-axis: #ff9f5a;
+  --tone-axis: #f25555;
   --tone-engine: #c3b3ff;
 
   --text-secondary-tone: #b3b4ab;
