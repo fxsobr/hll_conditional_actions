@@ -29,8 +29,8 @@ defmodule HllConditionalActions.Balance.WinRating do
 
   `predict/3` is the test the balance has to pass: the players on the
   server when the warmup ended, with the ratings they had from the matches
-  that ended before, plus the map's lean - no more than the balance can know
-  when it decides.
+  that ended before, plus the map's lean and the difference in players - no
+  more than the balance can know when it decides.
   """
 
   import Ecto.Query
@@ -40,7 +40,9 @@ defmodule HllConditionalActions.Balance.WinRating do
   alias HllConditionalActions.Repo
 
   @start 1000
-  @k 32
+  # Tuned on CAV's matches of Oct-Dec 2026: 48 foresaw the warmup better
+  # than 16 or 32, and 64 no better.
+  @k 48
   # Each point of lead when a stint begins, on the log-odds of winning.
   @score_weight 0.35
   @ln10_400 :math.log(10) / 400
@@ -51,6 +53,8 @@ defmodule HllConditionalActions.Balance.WinRating do
   @min_stint 60
   @min_loss_share 0.5
   @min_seconds 300
+  # Points for each player one side has over the other at the warmup.
+  @size_points 10
 
   @type side :: :allies | :axis
   @type stint :: {non_neg_integer(), non_neg_integer(), side()}
@@ -58,13 +62,16 @@ defmodule HllConditionalActions.Balance.WinRating do
           ratings: %{String.t() => {float(), non_neg_integer()}},
           maps: map(),
           k: number(),
-          score_weight: number()
+          score_weight: number(),
+          size_points: number()
         }
 
   @doc """
   A rating with no match learned yet. `:k` (#{@k}) is how far one match
   moves a settled player, `:score_weight` (#{@score_weight}) how much each
-  point of lead adds to the log-odds of winning.
+  point of lead adds to the log-odds of winning, `:size_points`
+  (#{@size_points}) how many points each extra player at the warmup is
+  worth to a side.
   """
   @spec new(keyword()) :: state()
   def new(opts \\ []) do
@@ -72,7 +79,8 @@ defmodule HllConditionalActions.Balance.WinRating do
       ratings: %{},
       maps: %{},
       k: Keyword.get(opts, :k, @k),
-      score_weight: Keyword.get(opts, :score_weight, @score_weight)
+      score_weight: Keyword.get(opts, :score_weight, @score_weight),
+      size_points: Keyword.get(opts, :size_points, @size_points)
     }
   end
 
@@ -248,8 +256,9 @@ defmodule HllConditionalActions.Balance.WinRating do
 
   @doc """
   How far apart the sides are at the warmup, allies minus axis, on the
-  rating's scale: `:players` from the players' ratings alone, `:map` the
-  map's lean turned into the same points, and `:gap` both together.
+  rating's scale: `:players` from the players' ratings and how many each
+  side has, `:map` the map's lean turned into the same points, and `:gap`
+  both together.
   """
   @spec predict(state(), String.t() | nil, [map()]) :: %{
           gap: float() | nil,
@@ -263,10 +272,12 @@ defmodule HllConditionalActions.Balance.WinRating do
     end
 
     map_points = map_lean(state, map) / @ln10_400
+    count = fn side -> Enum.count(roster, &(&1.team == side)) end
+    size = (count.(:allies) - count.(:axis)) * state.size_points
 
     case {mean.(:allies), mean.(:axis)} do
       {a, x} when is_number(a) and is_number(x) ->
-        %{gap: a - x + map_points, players: a - x, map: map_points}
+        %{gap: a - x + map_points + size, players: a - x + size, map: map_points}
 
       _one_side ->
         %{gap: nil, players: nil, map: map_points}

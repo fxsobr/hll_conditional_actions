@@ -113,6 +113,17 @@ defmodule HllConditionalActions.Balance.WinRatingTest do
     assert %{map: +0.0} = WinRating.predict(state, "Kursk", [])
   end
 
+  test "each extra player at the warmup counts for the side that has it" do
+    roster = [
+      %{id: "a1", team: :allies},
+      %{id: "a2", team: :allies},
+      %{id: "x1", team: :axis}
+    ]
+
+    assert %{players: +10.0} = WinRating.predict(WinRating.new(), "Kursk", roster)
+    assert %{players: +0.0} = WinRating.predict(WinRating.new(size_points: 0), "Kursk", roster)
+  end
+
   test "a short match or one without a winner teaches nothing" do
     short = timeline("1", 60, :allies, sides(~w(a1), ~w(x1)), minutes: 4)
     draw = timeline("2", 60, nil, sides(~w(a1), ~w(x1)))
