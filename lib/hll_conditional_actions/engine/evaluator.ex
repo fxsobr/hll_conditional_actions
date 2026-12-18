@@ -238,6 +238,17 @@ defmodule HllConditionalActions.Engine.Evaluator do
   def field_value(:weapon, context), do: event(context, :weapon)
   def field_value(:target_player_name, context), do: event(context, :target_player_name)
   def field_value(:event_action, context), do: event(context, :action)
+  def field_value(:geofence_key, context), do: event(context, :geofence)
+  def field_value(:spawned_inside, context), do: event(context, :spawned) == true
+
+  # The areas the player breaks where they stand, by their drawing alone.
+  def field_value(:player_geofences, %Context{server: %{id: id, game: game}} = context)
+      when is_map(context.player) do
+    layer = get_in(context.gamestate || %{}, ["current_map", "id"])
+    HllConditionalActions.Geofences.areas_at(id, game, layer, context.player)
+  end
+
+  def field_value(:player_geofences, _context), do: nil
 
   # The chat command trigger splits "!vip please" into the command and the
   # rest, so a rule reads `command is vip` rather than a regex on the message.

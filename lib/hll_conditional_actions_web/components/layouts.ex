@@ -1076,6 +1076,7 @@ defmodule HllConditionalActionsWeb.Layouts do
           feature: :geofence,
           prefix: true
         }
+        | live_map_tab(base)
       ])
 
     %{
@@ -1088,6 +1089,18 @@ defmodule HllConditionalActionsWeb.Layouts do
     }
     |> only_with_feature(nav)
   end
+
+  defp live_map_tab(nil), do: []
+
+  defp live_map_tab(base),
+    do: [
+      %{
+        label: gettext("Live map"),
+        path: base <> "/live-map",
+        permission: :view_rules,
+        feature: :geofence
+      }
+    ]
 
   defp inbox_area(user, nav, base) do
     tickets = (base || "") <> "/tickets"

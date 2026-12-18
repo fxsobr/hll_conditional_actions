@@ -5,10 +5,20 @@ defmodule HllConditionalActions.Geofences.Watcher do
   `HllConditionalActions.Geofences.Enforcer` what to do and does it - or,
   with `dry_run` on, only records it.
 
-  While no area is active it reads nothing from CRCON. The layer is read
-  again every 15 seconds; a new layer starts every episode afresh.
-  Nothing here may take the server's other processes down: a reading that
-  fails or raises is logged in the status and tried again.
+  While no area is on it reads no positions; areas that follow the score or
+  the player count only cost a game state read every 15 seconds, the layer
+  read anyway. With `track_always` the positions are read even then, every
+  five seconds at most, for the live map and the trails.
+
+  Besides enforcing, it keeps:
+
+    * the last reading of every player (`reading/1`), for the live map
+    * each player's trail over the last few minutes (`trail/2`)
+    * when each player broke the areas before, for repeat offenders
+
+  and raises the rules' `:geofence_entered` trigger when a player enters an
+  area that is on. Nothing here may take the server's other processes down:
+  a reading that fails or raises is logged in the status and tried again.
   """
 
   use GenServer
@@ -16,18 +26,23 @@ defmodule HllConditionalActions.Geofences.Watcher do
   require Logger
 
   alias HllConditionalActions.Crcon
+  alias HllConditionalActions.Engine.Runner
   alias HllConditionalActions.Geofence
   alias HllConditionalActions.Geofence.Maps
   alias HllConditionalActions.Geofences
   alias HllConditionalActions.Geofences.Enforcer
   alias HllConditionalActions.Geofences.Fence
   alias HllConditionalActions.Geofences.Live
+  alias HllConditionalActions.Geofences.Notify
   alias HllConditionalActions.Servers.Server
 
   @registry HllConditionalActions.Runtime.Registry
   @idle_ms 5_000
   @error_ms 5_000
-  @layer_seconds 15
+  @track_ms 5_000
+  @game_seconds 15
+  @trail_seconds 300
+  @offenses_seconds 600
 
   def start_link(opts) do
     server = Keyword.fetch!(opts, :server)
@@ -48,6 +63,26 @@ defmodule HllConditionalActions.Geofences.Watcher do
   """
   def run_once(server_id, now \\ nil), do: GenServer.call(via(server_id), {:run_once, now})
 
+  @doc """
+  The last reading: `%{at, game, players}`, or nil when the watcher is not
+  running or has read no positions yet.
+  """
+  @spec reading(term()) :: map() | nil
+  def reading(server_id), do: ask(server_id, :reading)
+
+  @doc """
+  Where a player has been over the last minutes: `%{layer, points}` with
+  `points` as `{unix_seconds, x, y}`, oldest first; nil when unknown.
+  """
+  @spec trail(term(), String.t()) :: map() | nil
+  def trail(server_id, player_id), do: ask(server_id, {:trail, player_id})
+
+  defp ask(server_id, message) do
+    GenServer.call(via(server_id), message, 2_000)
+  catch
+    :exit, _reason -> nil
+  end
+
   # ── GenServer ──────────────────────────────────────────────────────────────
 
   @impl GenServer
@@ -62,9 +97,14 @@ defmodule HllConditionalActions.Geofences.Watcher do
         settings: nil,
         layer: nil,
         layer_id: nil,
-        layer_read_at: nil,
+        game: nil,
+        game_read_at: nil,
         resolved: %{},
         enforcer: Enforcer.new(),
+        offenses: %{},
+        offenses_read_at: nil,
+        trails: %{},
+        reading: nil,
         status: %{state: :starting, at: nil}
       }
       |> load()
@@ -80,11 +120,24 @@ defmodule HllConditionalActions.Geofences.Watcher do
     {:noreply, state}
   end
 
-  def handle_info({:geofences_changed, _server_id}, state), do: {:noreply, load(state)}
+  def handle_info({:geofences_changed, _server_id}, state),
+    do: {:noreply, %{load(state) | offenses_read_at: nil}}
+
   def handle_info(_message, state), do: {:noreply, state}
 
   @impl GenServer
   def handle_call(:status, _from, state), do: {:reply, state.status, state}
+  def handle_call(:reading, _from, state), do: {:reply, state.reading, state}
+
+  def handle_call({:trail, player_id}, _from, state) do
+    reply =
+      case state.trails do
+        %{^player_id => points} -> %{layer: state.layer_id, points: Enum.reverse(points)}
+        _none -> nil
+      end
+
+    {:reply, reply, state}
+  end
 
   def handle_call({:run_once, now}, _from, state) do
     state = safe_run(state, now || DateTime.utc_now())
@@ -95,6 +148,9 @@ defmodule HllConditionalActions.Geofences.Watcher do
 
   defp next_ms(%{status: %{state: :watching}, settings: settings}),
     do: settings.poll_seconds * 1000
+
+  defp next_ms(%{status: %{state: :tracking}, settings: settings}),
+    do: max(settings.poll_seconds * 1000, @track_ms)
 
   defp next_ms(%{status: %{state: :error}}), do: @error_ms
   defp next_ms(_state), do: @idle_ms
@@ -119,54 +175,111 @@ defmodule HllConditionalActions.Geofences.Watcher do
   end
 
   defp run(state, now) do
-    active = Enum.filter(state.fences, &(Fence.active?(&1, now) and Fence.boundary(&1) != nil))
+    candidates = Enum.filter(state.fences, &(&1.enabled and Fence.boundary(&1) != nil))
+    track? = state.settings.track_always
 
-    if active == [] do
-      %{state | enforcer: Enforcer.new()}
-      |> put_status(%{state: :idle, at: now, active: 0})
+    cond do
+      candidates == [] and not track? ->
+        state |> flush(now) |> put_status(%{state: :idle, at: now, active: 0})
+
+      not track? and Enum.all?(candidates, &quiet?(&1, now)) ->
+        # Only areas a rule has not turned on: nothing to read.
+        state |> flush(now) |> put_status(%{state: :idle, at: now, active: 0})
+
+      true ->
+        case read_game(state, now) do
+          {:ok, state} -> read_and_enforce(state, candidates, track?, now)
+          {:error, reason} -> put_status(state, %{state: :error, error: reason, at: now})
+        end
+    end
+  end
+
+  defp quiet?(fence, now), do: not Fence.conditional?(fence) and not Fence.active?(fence, now)
+
+  defp read_and_enforce(state, candidates, track?, now) do
+    active = Enum.filter(candidates, &Fence.active?(&1, now, state.game))
+
+    if active == [] and not track? do
+      state
+      |> flush(now)
+      |> Map.put(:reading, nil)
+      |> put_status(%{state: :idle, at: now, active: 0, game: state.game})
     else
-      with {:ok, state} <- read_layer(state, now),
-           {:ok, players} <- read_players(state.server) do
-        enforce(state, active, players, now)
-      else
+      case Live.players(state.server) do
+        {:ok, players} -> act_on(state, active, players, now)
         {:error, reason} -> put_status(state, %{state: :error, error: reason, at: now})
       end
     end
   end
 
-  defp read_layer(%{layer_read_at: at} = state, now) when not is_nil(at) do
-    if DateTime.diff(now, at) < @layer_seconds, do: {:ok, state}, else: fetch_layer(state, now)
+  defp act_on(state, active, players, now) do
+    state = state |> remember(players, now) |> load_offenses(active, now)
+
+    if active == [],
+      do: state |> flush(now) |> tracking(players, now),
+      else: enforce(state, active, players, now)
   end
 
-  defp read_layer(state, now), do: fetch_layer(state, now)
+  defp read_game(%{game_read_at: at} = state, now) when not is_nil(at) do
+    if DateTime.diff(now, at) < @game_seconds, do: {:ok, state}, else: fetch_game(state, now)
+  end
 
-  defp fetch_layer(state, now) do
-    case Live.layer(state.server) do
-      {:ok, layer_id} ->
+  defp read_game(state, now), do: fetch_game(state, now)
+
+  defp fetch_game(state, now) do
+    case Live.game(state.server) do
+      {:ok, game} ->
         state =
-          if layer_id == state.layer_id,
+          if game.layer == state.layer_id,
             do: state,
             else: %{
-              state
-              | layer_id: layer_id,
-                layer: Maps.layer(state.server.game, layer_id),
+              flush(state, now)
+              | layer_id: game.layer,
+                layer: Maps.layer(state.server.game, game.layer),
                 resolved: %{},
-                enforcer: Enforcer.new()
+                trails: %{}
             }
 
-        {:ok, %{state | layer_read_at: now}}
+        {:ok, %{state | game: game, game_read_at: now}}
 
       {:error, error} ->
         {:error, error}
     end
   end
 
-  defp read_players(server), do: Live.players(server)
+  # Every episode ends: the areas went off or the layer changed.
+  defp flush(state, now) do
+    {enforcer, left} = Enforcer.flush(state.enforcer, now)
+    Enum.each(left, &record_left(&1, state))
+    %{state | enforcer: enforcer}
+  end
+
+  defp tracking(state, players, now) do
+    put_status(state, %{
+      state: :tracking,
+      at: now,
+      active: 0,
+      layer: state.layer_id,
+      known_layer?: state.layer != nil,
+      players: Enum.count(players, &Live.placed?/1),
+      game: state.game,
+      dry_run: state.settings.dry_run
+    })
+  end
 
   defp enforce(state, active, players, now) do
     {state, areas} = resolve(state, active)
-    {enforcer, intents} = Enforcer.step(state.enforcer, areas, players, now, state.layer)
-    enforcer = Enum.reduce(intents, enforcer, &carry_out(&1, &2, state, now))
+
+    {enforcer, intents} =
+      Enforcer.step(state.enforcer, areas, players, now, state.layer,
+        game: state.game,
+        offenses: state.offenses
+      )
+
+    {enforcer, state} =
+      Enum.reduce(intents, {enforcer, state}, fn intent, {enforcer, state} ->
+        carry_out(intent, enforcer, state, now)
+      end)
 
     unavailable =
       for %{fence: f, resolved: r} <- areas, r.allies == nil and r.axis == nil, do: f.name
@@ -176,11 +289,13 @@ defmodule HllConditionalActions.Geofences.Watcher do
       state: :watching,
       at: now,
       active: length(active),
+      active_ids: Enum.map(active, & &1.id),
       layer: state.layer_id,
       known_layer?: state.layer != nil,
       players: Enum.count(players, &Live.placed?/1),
       inside: length(Enforcer.inside(enforcer)),
       unavailable: unavailable,
+      game: state.game,
       dry_run: state.settings.dry_run
     })
   end
@@ -212,50 +327,141 @@ defmodule HllConditionalActions.Geofences.Watcher do
     end
   end
 
-  # ── Carrying out ───────────────────────────────────────────────────────────
+  # ── Trails and the last reading ────────────────────────────────────────────
 
-  defp carry_out(%{kind: :entered} = intent, enforcer, state, _now) do
-    record(intent, "entered", state, nil)
-    enforcer
+  defp remember(state, players, now) do
+    unix = DateTime.to_unix(now)
+    since = unix - @trail_seconds
+
+    trails =
+      players
+      |> Enum.reduce(state.trails, &add_point(&1, &2, unix))
+      |> Enum.flat_map(fn {id, points} ->
+        kept = Enum.take_while(points, fn {at, _x, _y} -> at > since end)
+        if kept == [], do: [], else: [{id, kept}]
+      end)
+      |> Map.new()
+
+    %{state | trails: trails, reading: %{at: now, game: state.game, players: players}}
   end
 
-  defp carry_out(%{kind: kind} = intent, enforcer, %{settings: %{dry_run: true}} = state, _now) do
-    record(intent, past(kind), state, intent.text)
-    enforcer
-  end
+  defp add_point(%{position: {x, y, _z}} = player, trails, unix) when x != 0 or y != 0,
+    do: Map.update(trails, player.id, [{unix, x, y}], &[{unix, x, y} | &1])
 
-  defp carry_out(%{kind: kind, player: player} = intent, enforcer, state, now) do
-    case command(kind, state.server, player, intent.text) do
-      {:ok, _result} ->
-        record(intent, past(kind), state, intent.text)
-        enforcer
+  defp add_point(_unplaced, trails, _unix), do: trails
 
-      {:error, error} ->
-        record(intent, "failed", state, "#{kind}: #{Exception.message(error)}")
-        Enforcer.failed(enforcer, intent.key, kind, now)
+  # ── Repeat offenders ───────────────────────────────────────────────────────
+
+  defp load_offenses(state, active, now) do
+    wanted? = Enum.any?(active, &is_integer(&1.repeat_days))
+
+    fresh? =
+      state.offenses_read_at && DateTime.diff(now, state.offenses_read_at) < @offenses_seconds
+
+    cond do
+      not wanted? ->
+        state
+
+      fresh? ->
+        state
+
+      true ->
+        offenses = Geofences.offenses(state.server.id, state.settings.dry_run, now)
+        %{state | offenses: offenses, offenses_read_at: now}
     end
   end
 
-  defp command(:warn, server, player, text), do: Crcon.message_player(server, player.id, text)
+  defp count_offense(state, player_id, now),
+    do: %{state | offenses: Map.update(state.offenses, player_id, [now], &[now | &1])}
 
-  defp command(:punish, server, player, text),
-    do: Crcon.punish(server, player.id, text, player_name: player.name)
+  # ── Carrying out ───────────────────────────────────────────────────────────
 
-  defp command(:kick, server, player, text),
-    do: Crcon.kick(server, player.id, text, player_name: player.name)
+  defp carry_out(%{kind: :entered} = intent, enforcer, state, now) do
+    record(intent, "entered", state, if(intent.spawned?, do: "spawned inside"))
+
+    Runner.player_trigger(state.server.id, :geofence_entered,
+      player_id: intent.player.id,
+      player_name: intent.player.name,
+      event: %{
+        geofence: intent.fence.key,
+        geofence_name: intent.fence.name,
+        cell: intent.cell,
+        spawned: intent.spawned?
+      }
+    )
+
+    {enforcer, count_offense(state, intent.player.id, now)}
+  end
+
+  defp carry_out(%{kind: :left} = intent, enforcer, state, _now) do
+    record_left(intent, state)
+    {enforcer, state}
+  end
+
+  defp carry_out(%{kind: kind} = intent, enforcer, %{settings: %{dry_run: true}} = state, _now) do
+    event = record(intent, past(kind), state, detail(intent))
+    Notify.event(state.settings, event)
+    {enforcer, state}
+  end
+
+  defp carry_out(%{kind: kind, player: player} = intent, enforcer, state, now) do
+    case command(kind, state.server, player, intent) do
+      {:ok, _result} ->
+        event = record(intent, past(kind), state, detail(intent))
+        Notify.event(state.settings, event)
+        {enforcer, state}
+
+      {:error, error} ->
+        record(intent, "failed", state, "#{kind}: #{Exception.message(error)}")
+        {Enforcer.failed(enforcer, intent.key, kind, now), state}
+    end
+  end
+
+  defp command(:warn, server, player, intent),
+    do: Crcon.message_player(server, player.id, intent.text)
+
+  defp command(:punish, server, player, intent),
+    do: Crcon.punish(server, player.id, intent.text, player_name: player.name)
+
+  defp command(:kick, server, player, intent),
+    do: Crcon.kick(server, player.id, intent.text, player_name: player.name)
+
+  defp command(:ban, server, player, intent),
+    do:
+      Crcon.temp_ban(server, player.id, intent.fence.ban_hours, intent.text,
+        player_name: player.name
+      )
 
   defp past(:warn), do: "warned"
   defp past(:punish), do: "punished"
   defp past(:kick), do: "kicked"
+  defp past(:ban), do: "banned"
+
+  defp detail(%{kind: :ban} = intent), do: "#{intent.text} (#{intent.fence.ban_hours} h)"
+  defp detail(intent), do: intent.text
+
+  defp record_left(intent, state) do
+    Geofences.record(intent.fence, "left",
+      simulated: state.settings.dry_run,
+      player_id: intent.player.id,
+      player_name: intent.player.name,
+      layer: state.layer_id,
+      seconds: intent.seconds
+    )
+  end
 
   defp record(intent, kind, state, detail) do
+    {x, y} = intent.position || {nil, nil}
+
     Geofences.record(intent.fence, kind,
       simulated: state.settings.dry_run,
       player_id: intent.player.id,
       player_name: intent.player.name,
       layer: state.layer_id,
       cell: intent.cell,
-      detail: detail
+      detail: detail,
+      x: x,
+      y: y
     )
   end
 

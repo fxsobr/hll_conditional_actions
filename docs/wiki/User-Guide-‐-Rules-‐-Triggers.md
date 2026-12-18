@@ -5,7 +5,7 @@
 
 ## Menu
 
-- [The eleven triggers](#the-eleven-triggers)
+- [The triggers](#the-triggers)
 - [Player connects](#player-connects)
 - [Player disconnects](#player-disconnects)
 - [Player gets a kill](#player-gets-a-kill)
@@ -24,7 +24,7 @@
 The trigger is what wakes the rule up. Everything else only runs after it
 fires.
 
-## The eleven triggers
+## The triggers
 
 | Trigger | Scope | Fires |
 | --- | --- | --- |
@@ -36,6 +36,8 @@ fires.
 | **Player writes in chat** | one player | For the author |
 | **Player types a chat command** | one player | For the author, when the message opens with `!`, `@` or `#` |
 | **Player switches team** | one player | For the player who switched |
+| **Player destroys a vehicle** | one player | When their destroyed vehicle count goes up, within about ten seconds |
+| **Player enters a map area** | one player | Once per entry into a map area that is on (needs Map areas) |
 | **Match starts** | every player | Once per connected player |
 | **Match ends** | every player | Once per connected player |
 | **On a schedule** | every player | Every few seconds, per connected player |
@@ -164,6 +166,7 @@ that produced them, and the builder hides them elsewhere:
 | `Command`, `Command arguments` | Player types a chat command |
 | `Weapon` | Player gets a kill, Player dies, Player team kills |
 | `Other player` | Player gets a kill, Player dies, Player team kills |
+| `Map area entered (key)`, `Spawned inside the area` | Player enters a map area |
 
 Everything else — the player, their squad, their profile, the server, the
 clock — is available on every trigger. See

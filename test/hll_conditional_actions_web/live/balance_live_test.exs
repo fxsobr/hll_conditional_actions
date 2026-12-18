@@ -103,18 +103,21 @@ defmodule HllConditionalActionsWeb.BalanceLiveTest do
     render_async(view)
 
     view
-    |> form("#simulator-form", sim: %{stomp_minutes: "30", kills_ratio: "130", source: "live"})
+    |> form("#simulator-form",
+      sim: %{stomp_minutes: "30", kills_ratio: "130", source: "live", map_weight: "50"}
+    )
     |> render_change()
 
     view |> element("#simulator-save") |> render_click()
 
-    assert %{"stomp_minutes" => 30, "kills_ratio" => 130, "source" => "live"} =
+    assert %{"stomp_minutes" => 30, "kills_ratio" => 130, "source" => "live", "map_weight" => 50} =
              Balance.get_settings(server.id).simulator
 
     {:ok, view, _html} = live(conn, ~p"/balance?tab=simulator")
     render_async(view)
 
     assert has_element?(view, ~s(#simulator-form input[name="sim[stomp_minutes]"][value="30"]))
+    assert has_element?(view, ~s(#simulator-form input[name="sim[map_weight]"][value="50"]))
     # The decision itself is unchanged.
     assert Balance.get_settings(server.id).stomp_minutes == 0
   end

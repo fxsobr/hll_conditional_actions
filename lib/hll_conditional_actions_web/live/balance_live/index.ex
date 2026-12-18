@@ -979,6 +979,21 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
             no_margin
           />
           <.input
+            name="sim[map_weight]"
+            type="number"
+            min="0"
+            max="200"
+            value={@params["map_weight"]}
+            label={gettext("The side the map favours counts (%)")}
+            help_text={
+              gettext(
+                "Learned from the results on each map. At 100, a map the Allies win 60% of the time leaves the Axis about 22 points stronger. 0 turns it off."
+              )
+            }
+            phx-debounce="400"
+            no_margin
+          />
+          <.input
             name="sim[strong_weight]"
             type="number"
             min="0"
@@ -1190,7 +1205,7 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
           </p>
           <p class="text-xs text-muted">
             {gettext(
-              "The first five read the teams as they finished. The last three read only the players there when the warmup ended, as the balance decides. The win rating learns from each player's part in each match: the score when they joined, how long they stayed and the side the map favours count; kills and points do not. It only learns from matches that ended before, so it is never flattered by the result it predicts."
+              "The first five read the teams as they finished. The last four read only the players there when the warmup ended, as the balance decides. The win rating learns from each player's part in each match: the score when they joined, how long they stayed and the side the map favours count; kills and points do not. It only learns from matches that ended before, so it is never flattered by the result it predicts."
             )}
           </p>
         </section>
@@ -1293,6 +1308,10 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
     do: gettext("Players above 1000 count %{weight}% more", weight: w)
 
   defp measure_label(%{kind: :warmup}), do: gettext("Average rating, warmup teams")
+
+  defp measure_label(%{kind: :warmup_map}),
+    do: gettext("Average rating and the side the map favours, warmup teams")
+
   defp measure_label(%{kind: :map}), do: gettext("The side the map favours")
   defp measure_label(%{kind: :win}), do: gettext("Win rating by situation, warmup teams")
 

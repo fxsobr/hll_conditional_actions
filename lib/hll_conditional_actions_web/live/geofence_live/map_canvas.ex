@@ -13,6 +13,11 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
   With a `tool` it is also an editor: a click sends `map_click` with the
   point in centimetres, a drag with the rectangle tool sends `map_rect`, and
   the cell under the pointer is outlined with its name.
+
+  It can also show where players entered the areas (`heat`, faint dots
+  that add up), a player's `trail` (a line, oldest end faded) and `marks`
+  (a ringed point with a label, for a moment under review). Players with
+  an `href` link to it; `labels` writes their names.
   """
 
   use HllConditionalActionsWeb, :html
@@ -35,8 +40,12 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
     default: [],
     doc: "`%{mode: :allow | :deny, rects: [Rect], style: :normal | :selected | :muted}`"
 
-  attr :players, :list, default: [], doc: "`%{name, team, position, prohibited?}`"
+  attr :players, :list, default: [], doc: "`%{name, team, position, prohibited?}`, `href`"
   attr :tool, :string, default: nil, doc: "nil for a map that only shows"
+  attr :heat, :list, default: [], doc: "`{x, y}` where players entered"
+  attr :trail, :list, default: [], doc: "`{x, y}`, oldest first"
+  attr :marks, :list, default: [], doc: "`%{position: {x, y}, label}`"
+  attr :labels, :boolean, default: false, doc: "write the players' names"
 
   def map_canvas(assigns) do
     side = assigns.layer.side_cm
@@ -173,29 +182,62 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
         />
       </g>
 
-      <g :for={player <- @players} data-player={player.name}>
+      <g :if={@heat != []} data-heat fill="var(--color-warning)" fill-opacity="0.18">
+        <circle :for={{x, y} <- @heat} cx={x} cy={y} r={@side / 90} />
+      </g>
+
+      <polyline
+        :if={length(@trail) > 1}
+        data-trail
+        points={Enum.map_join(@trail, " ", fn {x, y} -> "#{x},#{y}" end)}
+        fill="none"
+        style="stroke: var(--color-primary)"
+        stroke-width="2.5"
+        stroke-linejoin="round"
+        vector-effect="non-scaling-stroke"
+      />
+      <circle
+        :if={@trail != []}
+        cx={elem(List.last(@trail), 0)}
+        cy={elem(List.last(@trail), 1)}
+        r={@side / 160}
+        style="fill: var(--color-primary)"
+        stroke="#0f100e"
+        stroke-width="1.5"
+        vector-effect="non-scaling-stroke"
+      />
+
+      <g :for={mark <- @marks} data-mark={mark.label}>
         <circle
-          :if={player.prohibited?}
-          cx={elem(player.position, 0)}
-          cy={elem(player.position, 1)}
-          r={@side / 95}
+          cx={elem(mark.position, 0)}
+          cy={elem(mark.position, 1)}
+          r={@side / 70}
           fill="none"
           style="stroke: var(--color-warning)"
-          stroke-width="2.5"
+          stroke-width="3"
           vector-effect="non-scaling-stroke"
         />
-        <circle
-          cx={elem(player.position, 0)}
-          cy={elem(player.position, 1)}
-          r={@side / 200}
-          style={"fill: #{team_color(player.team)}"}
+        <text
+          x={elem(mark.position, 0)}
+          y={elem(mark.position, 1) - @side / 55}
+          text-anchor="middle"
+          font-size={@font}
+          font-weight="700"
+          style="fill: var(--color-warning)"
+          paint-order="stroke"
           stroke="#0f100e"
-          stroke-width="1.5"
-          vector-effect="non-scaling-stroke"
+          stroke-width={@font / 4}
         >
-          <title>{player.name}</title>
-        </circle>
+          {mark.label}
+        </text>
       </g>
+
+      <%= for player <- @players do %>
+        <a :if={player[:href]} href={player.href} data-phx-link="redirect" data-phx-link-state="push">
+          <.player_dot player={player} side={@side} font={@font} labels={@labels} />
+        </a>
+        <.player_dot :if={!player[:href]} player={player} side={@side} font={@font} labels={@labels} />
+      <% end %>
 
       <g id={"#{@id}-draft"} phx-update="ignore">
         <rect
@@ -304,6 +346,52 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
         }
       }
     </script>
+    """
+  end
+
+  attr :player, :map, required: true
+  attr :side, :float, required: true
+  attr :font, :float, required: true
+  attr :labels, :boolean, default: false
+
+  defp player_dot(assigns) do
+    ~H"""
+    <g data-player={@player.name}>
+      <circle
+        :if={@player[:prohibited?]}
+        cx={elem(@player.position, 0)}
+        cy={elem(@player.position, 1)}
+        r={@side / 95}
+        fill="none"
+        style="stroke: var(--color-warning)"
+        stroke-width="2.5"
+        vector-effect="non-scaling-stroke"
+      />
+      <circle
+        cx={elem(@player.position, 0)}
+        cy={elem(@player.position, 1)}
+        r={@side / 200}
+        style={"fill: #{team_color(@player.team)}"}
+        stroke="#0f100e"
+        stroke-width="1.5"
+        vector-effect="non-scaling-stroke"
+      >
+        <title>{@player.name}</title>
+      </circle>
+      <text
+        :if={@labels}
+        x={elem(@player.position, 0)}
+        y={elem(@player.position, 1) - @side / 140}
+        text-anchor="middle"
+        font-size={@font * 0.6}
+        fill="white"
+        paint-order="stroke"
+        stroke="#0f100e"
+        stroke-width={@font / 6}
+      >
+        {@player.name}
+      </text>
+    </g>
     """
   end
 

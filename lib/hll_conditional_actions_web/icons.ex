@@ -23,6 +23,7 @@ defmodule HllConditionalActionsWeb.Icons do
   def trigger(:player_chat), do: "hero-chat-bubble-left-right"
   def trigger(:team_switch), do: "hero-arrows-right-left"
   def trigger(:vehicle_destroyed), do: "hero-truck"
+  def trigger(:geofence_entered), do: "hero-map-pin"
   def trigger(:match_start), do: "hero-play"
   def trigger(:match_end), do: "hero-flag"
   def trigger(:chat_command), do: "hero-command-line"

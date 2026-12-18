@@ -88,6 +88,19 @@ defmodule HllConditionalActions.Engine.Runner do
   end
 
   @doc """
+  Runs the server's rules for a player trigger raised outside the log
+  stream - a player entering a map area. `opts` as
+  `HllConditionalActions.Engine.process_player_trigger/4` takes them; the
+  runner adds its snapshot. Does nothing when no runner is up.
+  """
+  @spec player_trigger(term(), atom(), keyword()) :: :ok
+  def player_trigger(server_id, trigger, opts) do
+    GenServer.cast(via(server_id), {:player_trigger, trigger, opts})
+  catch
+    :exit, _reason -> :ok
+  end
+
+  @doc """
   Returns a snapshot of the runner's state, for the UI.
   """
   @spec info(term()) :: %{rules: non_neg_integer(), snapshot_stale?: boolean()} | :offline
@@ -122,6 +135,20 @@ defmodule HllConditionalActions.Engine.Runner do
   @impl GenServer
   def handle_cast({:update_server, server}, state) do
     {:noreply, %{state | server: server, rules: active_rules(server, state.features)}}
+  end
+
+  def handle_cast({:player_trigger, trigger, opts}, state) do
+    {:noreply,
+     guarded(state, "#{trigger}", fn state ->
+       if Engine.rules_for(state.rules, trigger) == [] do
+         state
+       else
+         state = ensure_snapshot(state)
+         opts = Keyword.put(opts, :snapshot, state.snapshot)
+         Engine.process_player_trigger(state.server, state.rules, trigger, opts)
+         state
+       end
+     end)}
   end
 
   @impl GenServer

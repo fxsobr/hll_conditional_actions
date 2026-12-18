@@ -78,6 +78,24 @@ defmodule HllConditionalActions.Balance.PlannerTest do
     refute MapSet.member?(moved_ids(plan), "cmd")
   end
 
+  test "a lean evens the teams around it, leaving the other side stronger" do
+    players =
+      squad(:allies, "able", [1100, 1100]) ++
+        squad(:allies, "baker", [1000, 1000]) ++
+        squad(:axis, "able", [1000, 1000]) ++ squad(:axis, "baker", [1100, 1100])
+
+    # Even on ratings: without a lean nobody moves.
+    assert %{moves: []} = Planner.plan(players, MapSet.new())
+
+    # The map gives the allies 100 points: the plan gives the axis the stars.
+    plan = Planner.plan(players, MapSet.new(), lean: 100, target_gap: 10)
+    assert round(plan.gap) == 100
+    assert abs(plan.gap_after) < 10
+
+    # The allies' stars go over to the axis.
+    assert {:allies, "able"} in Enum.map(plan.moves, &{&1.team, &1.squad})
+  end
+
   test "an even match moves nobody" do
     players = squad(:allies, "able", [1000, 1010]) ++ squad(:axis, "able", [1005, 1000])
     assert %{moves: []} = Planner.plan(players, MapSet.new())

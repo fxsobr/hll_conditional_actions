@@ -187,6 +187,105 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
     assert has_element?(view, "#geofence-live-mode")
   end
 
+  test "a ready-made area is created and opened in the editor", %{conn: conn} do
+    server = server_fixture()
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
+
+    view |> element("#geofence-template-tanks_last_sector") |> render_click()
+
+    assert [fence] = Geofences.list_fences(server.id)
+    assert fence.roles == ["crewman", "tankcommander"]
+    assert_patch(view, ~p"/servers/#{server.id}/geofences/#{fence.id}/edit")
+    assert has_element?(view, "#geofence-roles", "Crewman")
+  end
+
+  test "the editor saves roles, the score activation, spawns and repeat offenders", %{
+    conn: conn
+  } do
+    server = server_fixture()
+    fence = lastcap(server)
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences/#{fence.id}/edit")
+
+    view
+    |> form("#geofence-form",
+      fence: %{
+        roles: ["", "crewman"],
+        activation: "score",
+        teams: "leading",
+        action: "punish",
+        spawn_inside: "warn"
+      }
+    )
+    |> render_change()
+
+    assert has_element?(view, "#geofence-activation-score input[name='fence[min_lead]']")
+
+    view
+    |> form("#geofence-form",
+      fence: %{min_lead: "2", repeat_days: "7", repeat_kick_at: "3", repeat_ban_at: "5"}
+    )
+    |> render_submit()
+
+    assert %{
+             roles: ["crewman"],
+             activation: "score",
+             min_lead: 2,
+             teams: "leading",
+             spawn_inside: "warn",
+             repeat_days: 7,
+             repeat_kick_at: 3,
+             repeat_ban_at: 5
+           } = Geofences.get_fence(server.id, fence.id)
+  end
+
+  test "the summary tells what test mode would have done", %{conn: conn} do
+    server = server_fixture()
+    fence = lastcap(server)
+
+    Geofences.record(fence, "entered", simulated: true, player_id: "p1", player_name: "Ana")
+    Geofences.record(fence, "punished", simulated: true, player_id: "p1", player_name: "Ana")
+
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
+
+    assert has_element?(view, "#geofence-summary", "Had it been live")
+    assert has_element?(view, ~s(#geofence-summary [data-summary="punished"]), "1")
+    assert has_element?(view, "#geofence-summary a", "Ana")
+  end
+
+  test "the heat map shows where players entered", %{conn: conn} do
+    server = server_fixture()
+    fence = lastcap(server)
+
+    Geofences.record(fence, "entered",
+      simulated: true,
+      player_id: "p1",
+      layer: "kursk_warfare",
+      x: 0,
+      y: 80_000
+    )
+
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
+    render_async(view)
+    refute has_element?(view, "#geofence-map-canvas [data-heat]")
+
+    view |> element("#geofence-map-heat") |> render_click()
+    assert has_element?(view, "#geofence-map-canvas [data-heat] circle")
+  end
+
+  describe "the live map" do
+    test "shows every player, by side and squad, linking to them", %{conn: conn} do
+      server = server_fixture()
+      {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/live-map")
+      render_async(view)
+
+      assert has_element?(view, ~s(#live-map-canvas a[href="/players/p1"] [data-player="Ana"]))
+      assert has_element?(view, ~s(#live-map-squads [data-squad-player="Xu"]))
+
+      view |> form("#live-map-search", q: "ana") |> render_change()
+      assert has_element?(view, "#live-map-canvas circle[style*='warning']")
+    end
+  end
+
   describe "the map" do
     test "opens on the map the server is playing", %{conn: conn} do
       server = server_fixture()

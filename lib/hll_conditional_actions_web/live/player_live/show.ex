@@ -32,6 +32,9 @@ defmodule HllConditionalActionsWeb.PlayerLive.Show do
 
   alias HllConditionalActions.Accounts
   alias HllConditionalActions.Engine
+  alias HllConditionalActions.Geofence.Maps
+  alias HllConditionalActions.Geofences
+  alias HllConditionalActions.Geofences.Watcher
   alias HllConditionalActions.Players
   alias HllConditionalActions.Players.Actions
   alias HllConditionalActions.Players.MatchHistory
@@ -241,6 +244,7 @@ defmodule HllConditionalActionsWeb.PlayerLive.Show do
 
        %{
          live: entry,
+         trail: entry && trail(entry.server_id, player_id),
          vip: Map.get(Players.vips(servers), player_id),
          watch: Map.get(Players.watchlist(servers), player_id),
          profile: if(server, do: Players.profile(server, player_id), else: :none)
@@ -249,6 +253,17 @@ defmodule HllConditionalActionsWeb.PlayerLive.Show do
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  # The player's last minutes on the map, from the map areas' watcher of the
+  # server they are on, with that layer: nil when it was not reading.
+  defp trail(server_id, player_id) do
+    with %{layer: id, points: [_, _ | _] = points} <- Watcher.trail(server_id, player_id),
+         %{} = layer <- Maps.layer(:hll, id) do
+      %{layer: layer, points: Enum.map(points, fn {_at, x, y} -> {x, y} end)}
+    else
+      _none -> nil
+    end
+  end
 
   @impl Phoenix.LiveView
   def handle_async(:crcon, {:ok, crcon}, socket) do
@@ -264,6 +279,7 @@ defmodule HllConditionalActionsWeb.PlayerLive.Show do
       |> assign(:live, crcon.live)
       |> assign(:vip, crcon.vip)
       |> assign(:watch, crcon.watch)
+      |> assign(:trail, crcon.trail)
       |> assign(:profile, profile)
 
     {:noreply, socket}
@@ -302,6 +318,8 @@ defmodule HllConditionalActionsWeb.PlayerLive.Show do
     |> assign(:cited, cited)
     |> assign(:orders, orders(player_id))
     |> assign(:directory, directory)
+    |> assign(:area_time, Geofences.player_time(player_id))
+    |> assign_new(:trail, fn -> nil end)
     |> load_matches()
     |> then(fn socket ->
       name = player_name(socket.assigns)
@@ -1509,6 +1527,40 @@ defmodule HllConditionalActionsWeb.PlayerLive.Show do
                 {gettext("Why did a rule not fire for them?")}
               </.link>
             </section>
+
+            <section
+              :if={@trail || @area_time.episodes > 0}
+              id="player-areas"
+              aria-label={gettext("On the map")}
+              class="player-card flex flex-col gap-2.5 px-[1.375rem] py-5"
+            >
+              <h2 class="mb-1 font-display text-[1.25rem] font-semibold">{gettext("On the map")}</h2>
+              <div :if={@trail} id="player-trail" class="flex flex-col gap-1.5">
+                <HllConditionalActionsWeb.GeofenceLive.MapCanvas.map_canvas
+                  id="player-trail-map"
+                  layer={@trail.layer}
+                  trail={@trail.points}
+                />
+                <span class="text-xs text-muted">
+                  {gettext("Where they went over the last minutes on %{map}; the dot is now.",
+                    map: @trail.layer.map_name
+                  )}
+                </span>
+              </div>
+              <div :if={@area_time.episodes > 0} id="player-area-time" class="flex flex-col gap-1">
+                <span class="text-sm">
+                  {gettext(
+                    "%{time} inside forbidden map areas, %{count} times, over the last 14 days.",
+                    time: duration_text(@area_time.seconds),
+                    count: @area_time.episodes
+                  )}
+                </span>
+                <span :for={row <- @area_time.areas} class="flex items-center gap-2 text-[0.8125rem]">
+                  <span class="min-w-0 flex-1 truncate text-subtle">{row.name}</span>
+                  <span class="font-mono text-xs text-subtle">{duration_text(row.seconds || 0)}</span>
+                </span>
+              </div>
+            </section>
           </div>
         </div>
 
@@ -2279,4 +2331,17 @@ defmodule HllConditionalActionsWeb.PlayerLive.Show do
     <span class="text-sm">{gettext("First session recorded")}</span>
     """
   end
+
+  defp duration_text(seconds) when seconds >= 3600,
+    do:
+      gettext("%{hours} h %{minutes} min",
+        hours: div(seconds, 3600),
+        minutes: div(rem(seconds, 3600), 60)
+      )
+
+  defp duration_text(seconds) when seconds >= 60,
+    do:
+      gettext("%{minutes} min %{seconds} s", minutes: div(seconds, 60), seconds: rem(seconds, 60))
+
+  defp duration_text(seconds), do: gettext("%{seconds} s", seconds: seconds)
 end

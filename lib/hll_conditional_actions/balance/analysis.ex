@@ -44,6 +44,11 @@ defmodule HllConditionalActions.Balance.Analysis do
   stronger when A was dominant, so the plan breaks the group up rather than
   only evening the averages.
 
+  With `map_weight` above 0, the side the map favours counts in the gap
+  the rules read, and a plan evens the teams around it: on a map the
+  allies usually win, the axis are left that much stronger
+  (`map_points/2`).
+
   The gap -> outcome relation of the same matches (`calibration/1`) turns a
   gap into the chance the stronger side wins, to compare before and after.
   """
@@ -68,6 +73,7 @@ defmodule HllConditionalActions.Balance.Analysis do
     {:weight, 100},
     {:weight, 200},
     {:warmup, 0},
+    {:warmup_map, 0},
     {:map, 0},
     {:win, 0}
   ]
@@ -78,6 +84,11 @@ defmodule HllConditionalActions.Balance.Analysis do
   @fast_minutes 30
   # A started at most this long after B ended to be "the match before".
   @link_seconds 600
+  # The log-odds of winning each point of season rating at the warmup is
+  # worth, fit on CAV's 498 decided warmups of Nov-Dec 2026. It turns the
+  # map's lean, learned on the win rating's scale, into season points.
+  @season_log_odds 0.018
+  @ln10_400 :math.log(10) / 400
 
   @defaults %{
     "source" => "history",
@@ -93,7 +104,8 @@ defmodule HllConditionalActions.Balance.Analysis do
     "cooldown_hours" => 3,
     "strong_weight" => 0,
     "stomp_minutes" => 0,
-    "big_gap" => 50
+    "big_gap" => 50,
+    "map_weight" => 100
   }
 
   @doc "The rules compared, in display order."
@@ -131,7 +143,8 @@ defmodule HllConditionalActions.Balance.Analysis do
       "cooldown_hours" => int(params["cooldown_hours"], @defaults["cooldown_hours"], 0, 48),
       "strong_weight" => int(params["strong_weight"], @defaults["strong_weight"], 0, 300),
       "stomp_minutes" => int(params["stomp_minutes"], @defaults["stomp_minutes"], 0, 60),
-      "big_gap" => int(params["big_gap"], @defaults["big_gap"], 10, 200)
+      "big_gap" => int(params["big_gap"], @defaults["big_gap"], 10, 200),
+      "map_weight" => int(params["map_weight"], @defaults["map_weight"], 0, 200)
     }
   end
 
@@ -188,6 +201,28 @@ defmodule HllConditionalActions.Balance.Analysis do
   # ── Measuring a team ───────────────────────────────────────────────────────
 
   @doc """
+  The side the map favours, as season rating points the allies start
+  ahead, counted `weight`%: the map's lean the win rating learned from the
+  results before the match (`:map_gap`), on the season rating's scale.
+  None when the match has no lean.
+
+      iex> alias HllConditionalActions.Balance.Analysis
+      iex> round(Analysis.map_points(%{map_gap: 65.0}, 100))
+      21
+      iex> round(Analysis.map_points(%{map_gap: -65.0}, 50))
+      -10
+      iex> Analysis.map_points(%{map_gap: nil}, 100)
+      0.0
+  """
+  @spec map_points(map(), number()) :: float()
+  def map_points(match, weight) do
+    case Map.get(match, :map_gap) do
+      gap when is_number(gap) -> gap * @ln10_400 / @season_log_odds * weight / 100
+      _no_lean -> 0.0
+    end
+  end
+
+  @doc """
   A rating with the part above 1000 counted `weight`% more.
 
       iex> alias HllConditionalActions.Balance.Analysis
@@ -212,10 +247,11 @@ defmodule HllConditionalActions.Balance.Analysis do
   rating, the mean blended half and half with the mean of each side's 15
   best (Squad's TeamBalancer), and the mean with the players above 1000
   weighed 50, 100 and 200% more (Battlefield's AdKats counts its stars far
-  more than linearly). Then three read on the players there when the warmup
-  ended, as the balance decides: the season rating (`:warmup`), the side
-  the map favours alone (`:map`), and the win rating with the map's lean
-  (`:win`, see `Balance.WinRating`). A measure that cannot read a match
+  more than linearly). Then four read on the players there when the warmup
+  ended, as the balance decides: the season rating (`:warmup`), the season
+  rating with the side the map favours (`:warmup_map`, `map_points/2`),
+  the side the map favours alone (`:map`), and the win rating with the
+  map's lean (`:win`, see `Balance.WinRating`). A measure that cannot read a match
   (no timeline kept, a map with no lean) skips it; `:covered` says how many
   it read.
 
@@ -274,6 +310,13 @@ defmodule HllConditionalActions.Balance.Analysis do
 
     if Enum.any?(roster, &(&1.team == :allies)) and Enum.any?(roster, &(&1.team == :axis)),
       do: gap(roster)
+  end
+
+  defp measure_gap({:warmup_map, _}, match) do
+    case measure_gap({:warmup, 0}, match) do
+      nil -> nil
+      gap -> gap + map_points(match, 100)
+    end
   end
 
   defp measure_gap({:map, _}, match) do
@@ -385,7 +428,8 @@ defmodule HllConditionalActions.Balance.Analysis do
 
   # `moved_at` holds, per rule, when each player was last moved by it.
   defp judge(match, moved_at, partners, params) do
-    gap = gap(match.players)
+    lean = map_points(match, params["map_weight"])
+    gap = gap(match.players) + lean
     stack = match.stack
     at = match.started_at || match.ended_at
     cooldown = params["cooldown_hours"] * 3600
@@ -409,7 +453,7 @@ defmodule HllConditionalActions.Balance.Analysis do
               into: MapSet.new(),
               do: id
 
-        {rule, plan(match, stack, resting, partners, params)}
+        {rule, plan(match, stack, resting, partners, params, lean)}
       end
 
     moved_at =
@@ -422,6 +466,7 @@ defmodule HllConditionalActions.Balance.Analysis do
     {%{
        match: match,
        gap: abs(gap),
+       lean: lean,
        stack: stack,
        fired: fired,
        plans: plans,
@@ -476,7 +521,7 @@ defmodule HllConditionalActions.Balance.Analysis do
 
   defp stack_won?(match, stack), do: match.winner == stack.side
 
-  defp plan(match, stack, resting, partners, params) do
+  defp plan(match, stack, resting, partners, params, lean) do
     bonus = params["stack_bonus"]
 
     players =
@@ -497,7 +542,8 @@ defmodule HllConditionalActions.Balance.Analysis do
       Planner.plan(players, partners,
         target_gap: max(div(params["trigger_gap"], 2), 5),
         max_moves: params["max_moves"],
-        max_count_gap: params["max_count_gap"]
+        max_count_gap: params["max_count_gap"],
+        lean: lean
       )
 
     moved = result.moves |> Enum.flat_map(& &1.players) |> MapSet.new(& &1.id)
@@ -509,7 +555,7 @@ defmodule HllConditionalActions.Balance.Analysis do
 
     %{
       moved: Enum.filter(match.players, &MapSet.member?(moved, &1.id)),
-      gap_after: abs(gap(after_players)),
+      gap_after: abs(gap(after_players) + lean),
       stack_left:
         if(stack,
           do:

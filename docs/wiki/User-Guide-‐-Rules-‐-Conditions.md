@@ -50,6 +50,7 @@ Add as many as you like; the combinator at the top of the step says whether
 | **Role** | text | Their current role. The options follow the game — HLL and HLL: Vietnam have different lists |
 | **Team** | text | Allies or Axis, named per game |
 | **Squad** | text | The unit name: `able`, `baker`, `command`… |
+| **Map areas the player is in** | list | The names in rules of the map areas the player breaks where they stand, by the drawing, on or off. Use **contains** with the name. Needs Map areas |
 | **Clan tag (in-game field, not the name)** | text | Exactly what the label says: the game's own clan tag field, which is not the brackets people type into their name. A player calling themselves `[ABC] Name` has an **empty** clan tag — match those with `Player name` **contains** `[ABC]` instead |
 | **Platform** | text | Where the account comes from — Steam, Windows Store |
 
@@ -142,6 +143,8 @@ on the others.
 | **Command arguments** | text | chat command — everything after it |
 | **Weapon** | text | kill, death, team kill |
 | **Other player** | text | kill, death, team kill — the player at the other end |
+| **Map area entered (key)** | text | map area entered — the area's name in rules |
+| **Spawned inside the area** | yes/no | map area entered — already inside when they spawned |
 | **Event type** | text | The raw kind of event, for the rare rule that needs it |
 
 ## What happens when a value is unavailable

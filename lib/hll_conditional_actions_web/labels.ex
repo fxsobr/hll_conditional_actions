@@ -29,6 +29,7 @@ defmodule HllConditionalActionsWeb.Labels do
   def trigger(:chat_command), do: gettext("Player types a chat command")
   def trigger(:team_switch), do: gettext("Player switches team")
   def trigger(:vehicle_destroyed), do: gettext("Player destroys a vehicle")
+  def trigger(:geofence_entered), do: gettext("Player enters a map area")
   def trigger(:match_start), do: gettext("Match starts")
   def trigger(:match_end), do: gettext("Match ends")
   def trigger(:periodic), do: gettext("On a schedule")
@@ -47,6 +48,12 @@ defmodule HllConditionalActionsWeb.Labels do
     do:
       gettext(
         "Fires when a player writes a message starting with ! @ or #. The word after the prefix is the command."
+      )
+
+  def trigger_hint(:geofence_entered),
+    do:
+      gettext(
+        "When a player breaks a map area that is on, once per episode, in test mode too. An area set to only observe makes a trigger without punishing anyone. Needs the Map areas module."
       )
 
   def trigger_hint(:vehicle_destroyed),
@@ -102,6 +109,9 @@ defmodule HllConditionalActionsWeb.Labels do
   def field(:sessions_count), do: gettext("Sessions played")
   def field(:penalty_count), do: gettext("Penalties received")
   def field(:flags), do: gettext("Flags")
+  def field(:player_geofences), do: gettext("Map areas the player is in")
+  def field(:geofence_key), do: gettext("Map area entered (key)")
+  def field(:spawned_inside), do: gettext("Spawned inside the area")
   def field(:server_player_count), do: gettext("Players on the server")
   def field(:allied_player_count), do: gettext("Players on the allied team")
   def field(:axis_player_count), do: gettext("Players on the axis team")
@@ -244,6 +254,18 @@ defmodule HllConditionalActionsWeb.Labels do
     do: gettext("How often this rule already fired for the player.")
 
   def field_description(:command), do: gettext("The word after ! @ or #.")
+
+  def field_description(:player_geofences),
+    do:
+      gettext(
+        "The keys of the map areas the player breaks where they stand: inside an area to keep out of, outside one to stay in. By the drawing alone, on or off. Use contains with the key."
+      )
+
+  def field_description(:geofence_key), do: gettext("The key of the area the player entered.")
+
+  def field_description(:spawned_inside),
+    do: gettext("The player was already inside when they spawned (a garrison left there).")
+
   def field_description(:command_args), do: gettext("Whatever follows the command.")
   def field_description(_field), do: ""
 

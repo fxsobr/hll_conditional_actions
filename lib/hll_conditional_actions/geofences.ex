@@ -91,22 +91,7 @@ defmodule HllConditionalActions.Geofences do
   def copy_fence(%Fence{} = fence, server_id) do
     attrs =
       fence
-      |> Map.take([
-        :key,
-        :name,
-        :enabled,
-        :activation,
-        :boundary,
-        :teams,
-        :action,
-        :message,
-        :grace_seconds,
-        :warning_count,
-        :cooldown_seconds,
-        :kick_after,
-        :reset_after_seconds,
-        :tolerance_cm
-      ])
+      |> Map.take(Fence.copied_fields())
       |> Map.put(:exemptions, exemptions_attrs(fence.exemptions))
 
     create_fence(server_id, attrs)
@@ -116,6 +101,131 @@ defmodule HllConditionalActions.Geofences do
     do: exemptions |> Map.from_struct() |> Map.drop([:__meta__, :id])
 
   defp exemptions_attrs(_none), do: %{}
+
+  # ── Templates ──────────────────────────────────────────────────────────────
+
+  @templates ~w(seeding_last_sector seeding_middle spawn_camping tanks_last_sector)
+
+  @doc "The ready-made areas, by key."
+  @spec templates() :: [String.t()]
+  def templates, do: @templates
+
+  @doc """
+  The attributes of a ready-made area, under the `name` the page gives it
+  (in the admin's language). Sectors count from each side's own home, so
+  one area serves both sides; all of them hold on Warfare only.
+
+      iex> attrs = HllConditionalActions.Geofences.template("tanks_last_sector", "Tanks")
+      iex> {attrs.key, attrs.roles, attrs.activation}
+      {"tanks", ["crewman", "tankcommander"], "always"}
+  """
+  @spec template(String.t(), String.t()) :: map()
+  def template(template, name) when template in @templates do
+    base = %{
+      name: name,
+      key: key_from_name(name),
+      enabled: true,
+      teams: "both",
+      action: "punish",
+      grace_seconds: 15,
+      warning_count: 2,
+      cooldown_seconds: 30,
+      reset_after_seconds: 120,
+      tolerance_cm: 200,
+      spawn_inside: "grace"
+    }
+
+    Map.merge(base, template_attrs(template))
+  end
+
+  defp template_attrs("seeding_last_sector"),
+    do: %{activation: "players", max_players: 40, boundary: sectors_boundary("lastsector", [5])}
+
+  defp template_attrs("seeding_middle"),
+    do: %{activation: "players", max_players: 40, boundary: sectors_boundary("middle", [4, 5])}
+
+  defp template_attrs("spawn_camping"),
+    do: %{
+      activation: "score",
+      min_lead: 3,
+      teams: "leading",
+      boundary: sectors_boundary("lastsector", [5])
+    }
+
+  defp template_attrs("tanks_last_sector"),
+    do: %{
+      activation: "always",
+      roles: ["crewman", "tankcommander"],
+      boundary: sectors_boundary("lastsector", [5])
+    }
+
+  defp sectors_boundary(id, sectors),
+    do: %{
+      "id" => id,
+      "game_modes" => ["warfare"],
+      "zones" => [%{"id" => "sectors", "mode" => "deny", "sectors" => sectors}]
+    }
+
+  @doc """
+  Creates a ready-made area on a server. When the key is taken, a number
+  is added to it (and to the name).
+  """
+  @spec create_from_template(term(), String.t(), String.t()) ::
+          {:ok, Fence.t()} | {:error, Ecto.Changeset.t()}
+  def create_from_template(server_id, template, name) do
+    taken = server_id |> list_fences() |> MapSet.new(& &1.key)
+    attrs = template(template, name)
+
+    {key, name} =
+      Enum.find_value(1..50, {attrs.key, name}, fn
+        1 -> if attrs.key not in taken, do: {attrs.key, name}
+        n -> if "#{attrs.key}-#{n}" not in taken, do: {"#{attrs.key}-#{n}", "#{name} #{n}"}
+      end)
+
+    create_fence(server_id, %{attrs | key: key, name: name})
+  end
+
+  # ── Where a player stands ──────────────────────────────────────────────────
+
+  @doc """
+  The keys of the server's areas a player breaks where they stand - inside
+  an area to keep out of, outside one to stay in - by the areas' drawing
+  alone: on or off, whatever side or role they cover. `player` is CRCON's
+  (`"team"`, `"world_position"`); `layer_id` the layer being played.
+  """
+  @spec areas_at(term(), atom(), String.t() | nil, map()) :: [String.t()]
+  def areas_at(server_id, game, layer_id, player) do
+    with %{} = layer <- HllConditionalActions.Geofence.Maps.layer(game, layer_id),
+         team when team in [:allies, :axis] <- team(player["team"]),
+         {x, y} <- world_position(player["world_position"]) do
+      for fence <- cached_fences(server_id),
+          fence.enabled,
+          boundary = Fence.boundary(fence),
+          boundary != nil,
+          HllConditionalActions.Geofence.check(boundary, layer, team, {x, y},
+            tolerance_cm: fence.tolerance_cm
+          ).state == :prohibited,
+          do: fence.key
+    else
+      _unknown -> []
+    end
+  end
+
+  defp cached_fences(server_id) do
+    HllConditionalActions.Cache.fetch({:geofences, server_id}, :timer.seconds(30), fn ->
+      list_fences(server_id)
+    end)
+  end
+
+  defp team("allies"), do: :allies
+  defp team("axis"), do: :axis
+  defp team(_other), do: nil
+
+  defp world_position(%{"x" => x, "y" => y})
+       when is_number(x) and is_number(y) and (x != 0 or y != 0),
+       do: {x, y}
+
+  defp world_position(_other), do: nil
 
   @doc """
   The rules that turn areas on, by the key their action names, among the
@@ -157,6 +267,7 @@ defmodule HllConditionalActions.Geofences do
   end
 
   defp tap_changed({:ok, _fence} = result, server_id) do
+    HllConditionalActions.Cache.drop(:geofences)
     changed(server_id)
     result
   end
@@ -243,11 +354,12 @@ defmodule HllConditionalActions.Geofences do
 
   @doc """
   Records an event of an area. `opts` may carry `:simulated`, `:player_id`,
-  `:player_name`, `:layer`, `:cell` and `:detail`.
+  `:player_name`, `:layer`, `:cell`, `:detail`, `:x`, `:y` and `:seconds`.
   """
   @spec record(Fence.t(), String.t(), keyword()) :: Event.t()
-  def record(%Fence{} = fence, kind, opts)
-      when kind in ~w(entered warned punished kicked failed activated deactivated) do
+  def record(%Fence{} = fence, kind, opts) do
+    true = kind in Event.kinds()
+
     event =
       Repo.insert!(%Event{
         server_id: fence.server_id,
@@ -259,7 +371,10 @@ defmodule HllConditionalActions.Geofences do
         player_name: opts[:player_name],
         layer: opts[:layer],
         cell: opts[:cell],
-        detail: opts[:detail] && String.slice(opts[:detail], 0, 500)
+        detail: opts[:detail] && String.slice(opts[:detail], 0, 500),
+        x: opts[:x] && opts[:x] / 1,
+        y: opts[:y] && opts[:y] / 1,
+        seconds: opts[:seconds]
       })
 
     broadcast(fence.server_id, {:geofence_event, event})
@@ -268,12 +383,13 @@ defmodule HllConditionalActions.Geofences do
 
   @doc """
   A server's latest events, newest first. `simulated: true | false` keeps
-  only one kind; `limit` defaults to 100.
+  only one kind; `limit` defaults to 100. The `"left"` events that close
+  each episode are not listed.
   """
   @spec list_events(term(), keyword()) :: [Event.t()]
   def list_events(server_id, opts \\ []) do
     Event
-    |> where([e], e.server_id == ^server_id)
+    |> where([e], e.server_id == ^server_id and e.kind != "left")
     |> filter_simulated(Keyword.get(opts, :simulated))
     |> order_by(desc: :inserted_at, desc: :id)
     |> limit(^Keyword.get(opts, :limit, 100))
@@ -288,8 +404,122 @@ defmodule HllConditionalActions.Geofences do
   def count_events(server_id, since) do
     Event
     |> where([e], e.server_id == ^server_id and e.inserted_at > ^since)
-    |> where([e], e.kind in ["warned", "punished", "kicked"])
+    |> where([e], e.kind in ["warned", "punished", "kicked", "banned"])
     |> Repo.aggregate(:count)
+  end
+
+  @doc """
+  When each player broke the server's areas over the last
+  #{@retention_days} days (the events kept): player id => moments, newest
+  first. `simulated` picks the test mode's entries or the real ones.
+  """
+  @spec offenses(term(), boolean(), DateTime.t()) :: %{String.t() => [DateTime.t()]}
+  def offenses(server_id, simulated, now \\ DateTime.utc_now()) do
+    since = DateTime.add(now, -@retention_days, :day)
+
+    Event
+    |> where([e], e.server_id == ^server_id and e.kind == "entered")
+    |> where([e], e.simulated == ^simulated and e.inserted_at > ^since)
+    |> where([e], not is_nil(e.player_id))
+    |> order_by(desc: :inserted_at)
+    |> select([e], {e.player_id, e.inserted_at})
+    |> Repo.all()
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
+  @doc """
+  What the areas did, or would have done, since a moment: how many of each
+  kind (`"entered"`, `"warned"`, ...), how many players, and the players
+  who entered most (`top`, up to `limit`).
+  """
+  @spec summary(term(), DateTime.t(), keyword()) :: map()
+  def summary(server_id, since, opts \\ []) do
+    base =
+      Event
+      |> where([e], e.server_id == ^server_id and e.inserted_at > ^since)
+      |> filter_simulated(Keyword.get(opts, :simulated))
+
+    counts =
+      base
+      |> group_by([e], e.kind)
+      |> select([e], {e.kind, count(e.id)})
+      |> Repo.all()
+      |> Map.new()
+
+    players =
+      base
+      |> where([e], e.kind == "entered" and not is_nil(e.player_id))
+      |> select([e], count(e.player_id, :distinct))
+      |> Repo.one()
+
+    top =
+      base
+      |> where([e], e.kind == "entered" and not is_nil(e.player_id))
+      |> group_by([e], e.player_id)
+      |> select([e], %{player_id: e.player_id, name: max(e.player_name), entries: count(e.id)})
+      |> order_by([e], desc: count(e.id))
+      |> limit(^Keyword.get(opts, :limit, 3))
+      |> Repo.all()
+
+    %{counts: counts, players: players || 0, top: top}
+  end
+
+  @doc """
+  Where players entered the areas on a map since a moment: `{x, y}` in game
+  centimetres, for the heat map. `map` is the layer's map (`"kursk"`); the
+  layers of that map in any mode count.
+  """
+  @spec entry_points(term(), String.t(), DateTime.t(), pos_integer()) :: [{float(), float()}]
+  def entry_points(server_id, map, since, limit \\ 2_000) do
+    Event
+    |> where([e], e.server_id == ^server_id and e.kind == "entered")
+    |> where([e], e.inserted_at > ^since and not is_nil(e.x) and not is_nil(e.y))
+    |> where([e], like(e.layer, ^"#{map}%"))
+    |> order_by(desc: :inserted_at)
+    |> limit(^limit)
+    |> select([e], {e.x, e.y})
+    |> Repo.all()
+  end
+
+  @doc """
+  How long a player spent in the areas over the events kept, on every
+  server: `%{seconds, episodes, areas: [%{name, seconds, episodes}]}`.
+  Real episodes only, unless `simulated: true`.
+  """
+  @spec player_time(String.t(), keyword()) :: map()
+  def player_time(player_id, opts \\ []) do
+    rows =
+      Event
+      |> where([e], e.player_id == ^player_id and e.kind == "left")
+      |> where([e], e.simulated == ^Keyword.get(opts, :simulated, false))
+      |> group_by([e], e.geofence_name)
+      |> select([e], %{name: e.geofence_name, seconds: sum(e.seconds), episodes: count(e.id)})
+      |> Repo.all()
+      |> Enum.sort_by(& &1.seconds, :desc)
+
+    %{
+      seconds: rows |> Enum.map(&(&1.seconds || 0)) |> Enum.sum(),
+      episodes: rows |> Enum.map(& &1.episodes) |> Enum.sum(),
+      areas: rows
+    }
+  end
+
+  @doc """
+  Seconds each player spent in the areas of a server between two moments
+  (a match): player id => seconds. Test mode episodes count when the server
+  was in test mode, as `simulated` says.
+  """
+  @spec time_between(term(), DateTime.t(), DateTime.t(), keyword()) :: %{String.t() => integer()}
+  def time_between(server_id, from, to, opts \\ []) do
+    Event
+    |> where([e], e.server_id == ^server_id and e.kind == "left")
+    |> where([e], e.inserted_at >= ^from and e.inserted_at <= ^to)
+    |> filter_simulated(Keyword.get(opts, :simulated))
+    |> where([e], not is_nil(e.player_id))
+    |> group_by([e], e.player_id)
+    |> select([e], {e.player_id, sum(e.seconds)})
+    |> Repo.all()
+    |> Map.new(fn {id, seconds} -> {id, seconds || 0} end)
   end
 
   @doc "Deletes events older than #{@retention_days} days; returns how many."

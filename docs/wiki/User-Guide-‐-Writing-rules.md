@@ -22,7 +22,7 @@ own.
 | Page | What is in it |
 | --- | --- |
 | [Overview](https://github.com/fxsobr/hll_conditional_actions/wiki/User-Guide-%E2%80%90-Rules-%E2%80%90-Overview) | Name, priority, group, scope, limits, escalation, simulation |
-| [When — triggers](https://github.com/fxsobr/hll_conditional_actions/wiki/User-Guide-%E2%80%90-Rules-%E2%80%90-Triggers) | All eleven, what fires them, what each one makes available |
+| [When — triggers](https://github.com/fxsobr/hll_conditional_actions/wiki/User-Guide-%E2%80%90-Rules-%E2%80%90-Triggers) | Every trigger, what fires it, what each one makes available |
 | [If — conditions](https://github.com/fxsobr/hll_conditional_actions/wiki/User-Guide-%E2%80%90-Rules-%E2%80%90-Conditions) | Every field you can test, grouped |
 | [Operators](https://github.com/fxsobr/hll_conditional_actions/wiki/User-Guide-%E2%80%90-Rules-%E2%80%90-Operators) | *is*, *contains*, *is one of*… each with examples |
 | [Then — actions](https://github.com/fxsobr/hll_conditional_actions/wiki/User-Guide-%E2%80%90-Rules-%E2%80%90-Actions) | Every action, its parameters and the CRCON permission it needs |
