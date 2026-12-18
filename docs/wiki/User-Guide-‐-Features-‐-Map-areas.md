@@ -236,7 +236,8 @@ mode** sends the simulated ones too, marked *test mode*.
 - **Live map** (button on the page, and a tab under Rules) shows every
   player on the map, read every 3 seconds, with the areas that are on.
   Clicking a player opens their page; the search rings a player; **Names**
-  labels everyone. The squads are listed by side.
+  labels everyone. The squads are listed by side. Each player is drawn
+  with their role's icon (CRCON's) on a disc of their side's colour.
 - **Where they entered** on the map of the page shows where players
   crossed into areas over 14 days, on the map picked.
 - **Trail**: a player's page shows where they went over the last 5
