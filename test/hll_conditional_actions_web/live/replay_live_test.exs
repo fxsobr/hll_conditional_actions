@@ -41,7 +41,21 @@ defmodule HllConditionalActionsWeb.ReplayLiveTest do
            ]}
         end
 
-      {:ok, _} = Geofences.save_replay(server.id, "kursk_warfare", frames)
+      # In the first minute, two squads of axis spawn on one point: a garrison.
+      spawns =
+        for {squad, s} <- [{"able", 5}, {"baker", 15}], minute == 0 do
+          %{
+            at: DateTime.to_unix(t0) + s,
+            id: "p2",
+            name: "Xu",
+            team: :axis,
+            squad: squad,
+            x: 5000.0,
+            y: 0.0
+          }
+        end
+
+      {:ok, _} = Geofences.save_replay(server.id, "kursk_warfare", frames, spawns)
     end
 
     %{conn: conn, server: server, t0: t0}
@@ -71,6 +85,8 @@ defmodule HllConditionalActionsWeb.ReplayLiveTest do
     refute has_element?(view, "#replay-off")
     assert has_element?(view, "#replay-clock", "0:00 / 1:50")
     assert has_element?(view, ~s(#replay-players [data-replay-player="Xu"]))
+    # Nobody has spawned yet.
+    refute has_element?(view, "#replay-canvas [data-spawn]")
     # Ana is drawn with the crewman's icon; Xu, with no role, as a dot.
     assert has_element?(view, ~s(#replay-canvas [data-player="Ana"][data-role="crewman"] image))
     refute has_element?(view, ~s(#replay-canvas [data-player="Xu"] image))
@@ -85,6 +101,8 @@ defmodule HllConditionalActionsWeb.ReplayLiveTest do
 
     view |> element("#replay-forward") |> render_click()
     assert has_element?(view, "#replay-clock", "1:30 / 1:50")
+    # By then the axis garrison is read from the spawns.
+    assert has_element?(view, ~s(#replay-canvas [data-spawn="garrison"][data-team="axis"]))
 
     view |> form("#replay-seek", t: DateTime.to_unix(t0) + 100) |> render_change()
     assert has_element?(view, "#replay-clock", "1:40 / 1:50")

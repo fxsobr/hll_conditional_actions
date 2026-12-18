@@ -666,9 +666,9 @@
 }
 
 .match-report-hero .text-allies { color: #8cc4ff; }
-.match-report-hero .text-axis { color: #ff9f5a; }
+.match-report-hero .text-axis { color: #f25555; }
 .match-report-hero .bg-allies { background: #8cc4ff; }
-.match-report-hero .bg-axis { background: #ff9f5a; }
+.match-report-hero .bg-axis { background: #f25555; }
 
 .mvp-card {
   border: 1px solid #3a2c22;

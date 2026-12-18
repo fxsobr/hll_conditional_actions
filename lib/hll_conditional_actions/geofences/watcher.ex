@@ -16,6 +16,9 @@ defmodule HllConditionalActions.Geofences.Watcher do
 
     * the last reading of every player (`reading/1`), for the live map
     * each player's trail over the last few minutes (`trail/2`)
+    * where each side has spawned over the last minutes, made garrisons,
+      outposts and HQs (`spawns/1`, `Geofences.Spawns`), kept with the
+      replay too
     * when each player broke the areas before, for repeat offenders
 
   and raises the rules' `:geofence_entered` trigger when a player enters an
@@ -36,6 +39,7 @@ defmodule HllConditionalActions.Geofences.Watcher do
   alias HllConditionalActions.Geofences.Fence
   alias HllConditionalActions.Geofences.Live
   alias HllConditionalActions.Geofences.Notify
+  alias HllConditionalActions.Geofences.Spawns
   alias HllConditionalActions.Servers.Server
 
   @registry HllConditionalActions.Runtime.Registry
@@ -81,6 +85,13 @@ defmodule HllConditionalActions.Geofences.Watcher do
   @spec trail(term(), String.t()) :: map() | nil
   def trail(server_id, player_id), do: ask(server_id, {:trail, player_id})
 
+  @doc """
+  The spawn points read from where the players spawned (`Geofences.Spawns`):
+  `%{layer, points}`; nil when the watcher is not running.
+  """
+  @spec spawns(term()) :: map() | nil
+  def spawns(server_id), do: ask(server_id, :spawns)
+
   defp ask(server_id, message) do
     GenServer.call(via(server_id), message, 2_000)
   catch
@@ -108,7 +119,10 @@ defmodule HllConditionalActions.Geofences.Watcher do
         offenses: %{},
         offenses_read_at: nil,
         trails: %{},
+        seen: Spawns.new(),
+        spawns: [],
         frames: [],
+        frame_spawns: [],
         reading: nil,
         status: %{state: :starting, at: nil}
       }
@@ -133,6 +147,12 @@ defmodule HllConditionalActions.Geofences.Watcher do
   @impl GenServer
   def handle_call(:status, _from, state), do: {:reply, state.status, state}
   def handle_call(:reading, _from, state), do: {:reply, state.reading, state}
+
+  def handle_call(:spawns, _from, state) do
+    unix = DateTime.to_unix(DateTime.utc_now())
+    points = Spawns.points(state.spawns, state.layer, unix)
+    {:reply, %{layer: state.layer_id, points: points}, state}
+  end
 
   def handle_call({:trail, player_id}, _from, state) do
     reply =
@@ -242,7 +262,9 @@ defmodule HllConditionalActions.Geofences.Watcher do
               | layer_id: game.layer,
                 layer: Maps.layer(state.server.game, game.layer),
                 resolved: %{},
-                trails: %{}
+                trails: %{},
+                seen: Spawns.new(),
+                spawns: []
             }
 
         {:ok, %{state | game: game, game_read_at: now}}
@@ -347,7 +369,19 @@ defmodule HllConditionalActions.Geofences.Watcher do
       end)
       |> Map.new()
 
-    %{state | trails: trails, reading: %{at: now, game: state.game, players: players}}
+    {seen, spawned} = Spawns.observe(state.seen, players, unix)
+
+    frame_spawns =
+      if state.settings.record_replay, do: spawned ++ state.frame_spawns, else: []
+
+    %{
+      state
+      | trails: trails,
+        seen: seen,
+        spawns: Spawns.prune(spawned ++ state.spawns, unix),
+        frame_spawns: frame_spawns,
+        reading: %{at: now, game: state.game, players: players}
+    }
   end
 
   defp add_point(%{position: {x, y, _z}} = player, trails, unix) when x != 0 or y != 0,
@@ -379,10 +413,13 @@ defmodule HllConditionalActions.Geofences.Watcher do
 
   defp add_frame(state, _players, _now), do: state
 
-  defp save_frames(%{frames: []} = state), do: state
+  defp save_frames(%{frames: []} = state), do: %{state | frame_spawns: []}
 
   defp save_frames(state) do
-    case Geofences.save_replay(state.server.id, state.layer_id, Enum.reverse(state.frames)) do
+    frames = Enum.reverse(state.frames)
+    spawns = Enum.reverse(state.frame_spawns)
+
+    case Geofences.save_replay(state.server.id, state.layer_id, frames, spawns) do
       {:error, changeset} ->
         Logger.error(
           "[geofence] #{state.server.name}: replay not saved: #{inspect(changeset.errors)}"
@@ -392,7 +429,7 @@ defmodule HllConditionalActions.Geofences.Watcher do
         :ok
     end
 
-    %{state | frames: []}
+    %{state | frames: [], frame_spawns: []}
   end
 
   # ── Repeat offenders ───────────────────────────────────────────────────────

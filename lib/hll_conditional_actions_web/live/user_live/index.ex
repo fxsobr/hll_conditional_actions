@@ -952,7 +952,7 @@ defmodule HllConditionalActionsWeb.UserLive.Index do
               id="user-two-factor-off"
               phx-click="clear_two_factor"
               phx-value-id={@user.id}
-              class="h-10 flex-1 rounded-full bg-axis text-[0.8125rem] font-semibold text-[#2A1405]"
+              class="h-10 flex-1 rounded-full bg-axis text-[0.8125rem] font-semibold text-[#2A0705]"
             >
               {gettext("Yes, switch 2FA off")}
             </button>

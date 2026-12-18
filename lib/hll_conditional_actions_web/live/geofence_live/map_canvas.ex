@@ -50,6 +50,10 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
   attr :marks, :list, default: [], doc: "`%{position: {x, y}, label}`"
   attr :labels, :boolean, default: false, doc: "write the players' names"
 
+  attr :spawns, :list,
+    default: [],
+    doc: "spawn points (`Geofences.Spawns.points/3`); HQs are not drawn"
+
   def map_canvas(assigns) do
     side = assigns.layer.side_cm
     half = side / 2
@@ -235,6 +239,14 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
         </text>
       </g>
 
+      <.spawn_point
+        :for={point <- @spawns}
+        :if={point.kind != :hq}
+        point={point}
+        side={@side}
+        font={@font}
+      />
+
       <%= for player <- @players do %>
         <a :if={player[:href]} href={player.href} data-phx-link="redirect" data-phx-link-state="push">
           <.player_dot player={player} side={@side} font={@font} labels={@labels} />
@@ -361,6 +373,63 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
   @doc false
   def role_icon(role) when role in @role_icons, do: "/images/hll/roles/#{role}.png"
   def role_icon(_role), do: nil
+
+  attr :point, :map, required: true
+  attr :side, :float, required: true
+  attr :font, :float, required: true
+
+  # The game's spawn beacons, drawn: a garrison is a flag over a ringed
+  # point, an outpost a triangle on a pole. In the side's colour over a dark
+  # halo; faded when nobody spawned there for a few minutes.
+  defp spawn_point(assigns) do
+    assigns = assign(assigns, u: assigns.side / 65)
+
+    ~H"""
+    <g
+      data-spawn={@point.kind}
+      data-team={@point.team}
+      opacity={if @point.recent?, do: "1", else: "0.5"}
+      transform={"translate(#{@point.x} #{@point.y})"}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <title>{spawn_title(@point)}</title>
+      <g
+        :for={{colour, width} <- [{"#0f100e", 4.5}, {team_color(@point.team), 2}]}
+        style={"stroke: #{colour}; fill: #{colour}"}
+        stroke-width={width}
+        vector-effect="non-scaling-stroke"
+      >
+        <%= if @point.kind == :garrison do %>
+          <circle cy={@u * 0.55} r={@u * 0.42} fill="none" vector-effect="non-scaling-stroke" />
+          <circle cy={@u * 0.55} r={@u * 0.14} vector-effect="non-scaling-stroke" />
+          <line y1={@u * 0.13} y2={-@u * 1.1} vector-effect="non-scaling-stroke" />
+          <polygon
+            points={"0,#{-@u * 1.1} #{@u * 0.95},#{-@u * 0.82} 0,#{-@u * 0.5}"}
+            vector-effect="non-scaling-stroke"
+          />
+        <% else %>
+          <line y1={-@u * 1.1} y2={@u * 0.1} vector-effect="non-scaling-stroke" />
+          <polygon
+            points={"#{-@u * 0.62},#{@u * 0.95} #{@u * 0.62},#{@u * 0.95} 0,#{@u * 0.05}"}
+            fill="none"
+            vector-effect="non-scaling-stroke"
+          />
+        <% end %>
+      </g>
+    </g>
+    """
+  end
+
+  defp spawn_title(point) do
+    kind =
+      if point.kind == :garrison,
+        do: gettext("Garrison (deduced from the spawns)"),
+        else: gettext("Outpost (deduced from the spawns)")
+
+    squads = if point.squads == [], do: "", else: " · " <> Enum.join(point.squads, ", ")
+    "#{kind} · " <> ngettext("1 spawn", "%{count} spawns", point.spawns) <> squads
+  end
 
   attr :player, :map, required: true
   attr :side, :float, required: true

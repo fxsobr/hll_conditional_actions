@@ -1188,6 +1188,9 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
                         total: @sim.matches
                       )}
                     </span>
+                    <span :if={m.kind == :impact_end} class="block text-xs text-muted">
+                      {gettext("knows who stayed and who left: not possible in the warmup")}
+                    </span>
                   </td>
                   <td class="py-2.5 pr-3">{pct(m.favourite_won)}</td>
                   <td class="py-2.5 pr-3">{pct(m.top_won)}</td>
@@ -1205,9 +1208,49 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
           </p>
           <p class="text-xs text-muted">
             {gettext(
-              "The first five read the teams as they finished. The last four read only the players there when the warmup ended, as the balance decides. The win rating learns from each player's part in each match: the score when they joined, how long they stayed and the side the map favours count; kills and points do not. It only learns from matches that ended before, so it is never flattered by the result it predicts."
+              "The first five read the teams as they finished. The next five read only the players there when the warmup ended, as the balance decides. The win rating learns from each player's part in each match: the score when they joined, how long they stayed and the side the map favours count; kills and points do not. The win impact learns from every match at once how much each player moves their side's chance, by the share of the match they played, as HLLRecords does. Both only learn from matches that ended before, so they are never flattered by the result they predict."
             )}
           </p>
+        </section>
+
+        <section
+          :if={@sim.matches > 0 && @sim[:impact_leaders] && @sim.impact_leaders.best != []}
+          id="simulator-impact"
+          class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
+        >
+          <header class="flex flex-col gap-1">
+            <h2 class="font-display text-lg font-semibold">{gettext("Players' win impact")}</h2>
+            <p class="text-sm text-subtle">
+              {gettext(
+                "How much each player moves their side's chance to win, in rating points, from every kept match: +100 is a side of players like them winning as if 100 points stronger. Only players with 10 matches or more."
+              )}
+            </p>
+          </header>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div
+              :for={
+                {key, title} <- [
+                  best: gettext("Most impact"),
+                  worst: gettext("Least impact")
+                ]
+              }
+              id={"simulator-impact-#{key}"}
+              class="flex flex-col gap-1"
+            >
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h3>
+              <div
+                :for={p <- Map.fetch!(@sim.impact_leaders, key)}
+                class="flex items-center justify-between gap-3 border-t border-base-300 py-1.5 text-sm"
+              >
+                <.link navigate={~p"/players/#{p.id}"} class="truncate hover:underline">
+                  {p.name}
+                </.link>
+                <span class="shrink-0 tabular-nums text-subtle">
+                  {signed(p.points)} · {ngettext("1 match", "%{count} matches", p.matches)}
+                </span>
+              </div>
+            </div>
+          </div>
         </section>
 
         <div :if={@sim.matches > 0} class="grid gap-5 lg:grid-cols-2">
@@ -1314,6 +1357,10 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
 
   defp measure_label(%{kind: :map}), do: gettext("The side the map favours")
   defp measure_label(%{kind: :win}), do: gettext("Win rating by situation, warmup teams")
+  defp measure_label(%{kind: :impact}), do: gettext("Players' win impact, warmup teams")
+
+  defp measure_label(%{kind: :impact_end}),
+    do: gettext("Players' win impact, teams as they played (HLLRecords)")
 
   defp measure_in_use?(%{kind: :mean}, 0), do: true
   defp measure_in_use?(%{kind: :weight, value: w}, w), do: true
