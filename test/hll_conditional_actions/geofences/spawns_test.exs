@@ -15,6 +15,12 @@ defmodule HllConditionalActions.Geofences.SpawnsTest do
     assert {seen, [%{x: 61_000.0}]} = Spawns.observe(seen, [player({61_000.0, 0.0, 0.0})], 105)
     # Driving 50 metres in five seconds is not.
     assert {_seen, []} = Spawns.observe(seen, [player({66_000.0, 0.0, 0.0})], 110)
+
+    # Dead where they fell, then 80 metres away two seconds later: a spawn.
+    {seen, []} = Spawns.observe(Spawns.new(), [player({500.0, 0.0, 0.0})], 200)
+    {seen, []} = Spawns.observe(seen, [player({1000.0, 0.0, 0.0})], 202)
+    {seen, []} = Spawns.observe(seen, [player({1000.0, 0.0, 0.0})], 204)
+    assert {_seen, [%{x: 9000.0}]} = Spawns.observe(seen, [player({9000.0, 0.0, 0.0})], 206)
   end
 
   test "near the side's own edge is its HQ, and old spawns fade, then go" do

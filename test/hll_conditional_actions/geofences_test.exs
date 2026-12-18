@@ -40,6 +40,17 @@ defmodule HllConditionalActions.GeofencesTest do
   end
 
   describe "areas" do
+    test "an event of an area deleted meanwhile is still recorded, with its name" do
+      server = server_fixture()
+      {:ok, fence} = Geofences.create_fence(server.id, fence_attrs())
+      {:ok, _deleted} = Geofences.delete_fence(fence)
+
+      event = Geofences.record(fence, "left", player_id: "p1", player_name: "Ana", seconds: 12)
+
+      assert event.geofence_id == nil
+      assert event.geofence_name == fence.name
+    end
+
     test "are created from a map or from JSON, and the boundary is checked" do
       server = server_fixture()
 
