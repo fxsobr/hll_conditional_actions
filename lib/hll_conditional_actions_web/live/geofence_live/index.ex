@@ -864,7 +864,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
       <div
         id="geofence-editor"
-        class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]"
+        class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]"
       >
         <section
           id="geofence-editor-map"
@@ -1564,7 +1564,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         </div>
 
         <.step number={1} title={gettext("Where and who")}>
-          <div :if={@simple?} class="grid gap-3 sm:grid-cols-2">
+          <div :if={@simple?} class="flex flex-wrap gap-x-4 gap-y-3">
             <div class="flex flex-col gap-1.5">
               <span class="text-xs text-muted">{gettext("The area")}</span>
               <.segmented
@@ -1674,8 +1674,8 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
             />
             <details id="geofence-maps" class="group relative" data-keep-attrs="open">
               <summary class="flex cursor-pointer list-none flex-col gap-1.5 [&::-webkit-details-marker]:hidden">
-                <span class="text-xs text-muted">{gettext("Maps")}</span>
-                <span class="flex h-10 items-center rounded-xl border border-base-300 bg-base-100 px-3 text-sm">
+                <span class="pc-label">{gettext("Maps")}</span>
+                <span class="flex h-11 items-center rounded-xl border border-base-300 bg-base-100 px-3 text-sm">
                   <span class="flex-1 truncate">
                     {if @zone.maps == [],
                       do: gettext("All maps"),
@@ -1728,7 +1728,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         </.step>
 
         <.step number={2} title={gettext("When it applies")}>
-          <div class="grid gap-2.5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <div class="flex flex-col gap-2.5">
             <label class={[
               "flex cursor-pointer items-start gap-2 rounded-2xl border p-3 text-[0.8125rem]",
               if(@activation == "always",
