@@ -1,0 +1,131 @@
+defmodule HllConditionalActionsWeb.GeofenceLive.Text do
+  @moduledoc """
+  The words the map area pages use for an area: one sentence for what it
+  forbids, where it applies, what happens to who breaks it, and its state.
+  """
+
+  use Gettext, backend: HllConditionalActionsWeb.Gettext
+
+  alias HllConditionalActions.Geofence.Layer
+  alias HllConditionalActions.Geofence.Maps
+  alias HllConditionalActions.Geofences.Fence
+
+  @doc "Who must keep out or stay inside what, as one sentence."
+  @spec rule(Fence.t()) :: String.t()
+  def rule(%Fence{boundary: boundary, teams: teams}) do
+    who = who(teams)
+
+    case zones(boundary) do
+      [zone] ->
+        what = what(zone, teams)
+
+        if zone["mode"] == "allow",
+          do: gettext("%{who} must stay inside %{what}", who: who, what: what),
+          else: gettext("%{who} must keep out of %{what}", who: who, what: what)
+
+      zones ->
+        ngettext("%{who}: %{count} zone", "%{who}: %{count} zones", length(zones), who: who)
+    end
+  end
+
+  @doc "Where an area applies: its maps and game mode."
+  @spec scope(Fence.t() | map()) :: String.t()
+  def scope(%Fence{boundary: boundary}), do: scope(boundary || %{})
+
+  def scope(boundary) when is_map(boundary) do
+    maps = boundary |> Map.get("maps", []) |> List.wrap()
+    mode = boundary |> Map.get("game_modes", []) |> List.wrap() |> List.first()
+
+    case {maps, mode} do
+      {[], nil} -> gettext("every map")
+      {[], mode} -> gettext("every %{mode} map", mode: mode_label(mode))
+      {maps, nil} -> map_names(maps)
+      {maps, mode} -> "#{map_names(maps)} · #{mode_label(mode)}"
+    end
+  end
+
+  @doc "What happens to a player who breaks the area."
+  @spec action(Fence.t()) :: String.t()
+  def action(%Fence{action: "observe"}), do: gettext("only records")
+
+  def action(%Fence{action: "warn", cooldown_seconds: s}),
+    do: gettext("warns every %{seconds} s", seconds: s)
+
+  def action(%Fence{action: "punish", grace_seconds: 0}), do: gettext("kills at once")
+
+  def action(%Fence{action: "punish", grace_seconds: s, warning_count: n}),
+    do:
+      ngettext(
+        "warns once, kills after %{seconds} s",
+        "warns %{count} times, kills after %{seconds} s",
+        n || 1,
+        seconds: s
+      )
+
+  def action(_fence), do: ""
+
+  @doc "The side a map area applies to."
+  @spec who(String.t() | nil) :: String.t()
+  def who("allies"), do: gettext("The Allies")
+  def who("axis"), do: gettext("The Axis")
+  def who(_both), do: gettext("Both sides")
+
+  @doc "A game mode by its name in the game."
+  @spec mode_label(String.t() | nil) :: String.t()
+  def mode_label("warfare"), do: gettext("Warfare")
+  def mode_label("offensive"), do: gettext("Offensive")
+  def mode_label("skirmish"), do: gettext("Skirmish")
+  def mode_label(other), do: to_string(other)
+
+  @doc "A layer as the page names it, such as Carentan · Warfare."
+  @spec layer(Layer.t() | nil) :: String.t()
+  def layer(nil), do: ""
+
+  def layer(%Layer{} = layer) do
+    night = if String.contains?(String.downcase(layer.id), "night"), do: " · " <> gettext("night")
+    "#{layer.map_name} · #{mode_label(layer.mode)}#{night}"
+  end
+
+  @doc "A map by its name, from its id."
+  @spec map_name(String.t()) :: String.t()
+  def map_name(map) do
+    Enum.find_value(Maps.layers(:hll), map, &(&1.map == map && &1.map_name))
+  end
+
+  defp map_names(maps) when length(maps) > 2,
+    do: ngettext("%{count} map", "%{count} maps", length(maps))
+
+  defp map_names(maps), do: Enum.map_join(maps, ", ", &map_name/1)
+
+  defp zones(%{"zones" => zones}) when is_list(zones), do: zones
+  defp zones(_boundary), do: []
+
+  defp what(zone, teams) do
+    sectors = zone |> Map.get("sectors", []) |> List.wrap() |> Enum.map(&to_string/1)
+    cells = zone |> Map.get("cells", []) |> List.wrap()
+    rects = zone |> Map.get("rects", []) |> List.wrap()
+
+    parts =
+      [
+        sectors != [] && sectors_text(sectors, teams),
+        cells != [] && Enum.join(cells, ", "),
+        rects != [] &&
+          ngettext("%{count} drawn rectangle", "%{count} drawn rectangles", length(rects))
+      ]
+      |> Enum.filter(&is_binary/1)
+
+    if parts == [], do: gettext("nothing marked yet"), else: Enum.join(parts, " + ")
+  end
+
+  defp sectors_text(sectors, "both"),
+    do:
+      ngettext("sector %{list} of each side", "sectors %{list} of each side", length(sectors),
+        list: Enum.join(sectors, ", ")
+      )
+
+  defp sectors_text(sectors, _team),
+    do:
+      ngettext("their sector %{list}", "their sectors %{list}", length(sectors),
+        list: Enum.join(sectors, ", ")
+      )
+end

@@ -84,7 +84,7 @@ msgid "All conditions must hold"
 msgstr "Todas as condições devem valer"
 
 #: lib/hll_conditional_actions_web/labels.ex:74
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1286
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1746
 #, elixir-autogen, elixir-format
 msgid "Always"
 msgstr "Sempre"
@@ -95,8 +95,7 @@ msgid "Any condition may hold"
 msgstr "Qualquer condição pode valer"
 
 #: lib/hll_conditional_actions_web/labels.ex:746
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1293
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1336
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1365
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:633
 #, elixir-autogen, elixir-format
 msgid "Applies to"
@@ -138,12 +137,12 @@ msgstr "Endereço do CRCON"
 msgid "Camera"
 msgstr "Câmera"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:935
+#: lib/hll_conditional_actions_web/components/bench_components.ex:940
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:1333
 #: lib/hll_conditional_actions_web/components/ui.ex:562
 #: lib/hll_conditional_actions_web/live/account_live/show.ex:959
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:505
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1391
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:859
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:1986
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:459
 #: lib/hll_conditional_actions_web/live/rule_live/simulate.ex:554
@@ -213,7 +212,7 @@ msgstr "Escolha uma senha só sua antes de usar a plataforma."
 msgid "Clear"
 msgstr "Limpar"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:858
+#: lib/hll_conditional_actions_web/components/bench_components.ex:862
 #: lib/hll_conditional_actions_web/components/layouts.ex:869
 #: lib/hll_conditional_actions_web/components/settings_components.ex:256
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:834
@@ -319,27 +318,27 @@ msgstr "Mortes por minuto"
 msgid "Defense score"
 msgstr "Pontuação de defesa"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1257
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1337
 #: lib/hll_conditional_actions_web/labels.ex:740
 #: lib/hll_conditional_actions_web/labels.ex:782
 #: lib/hll_conditional_actions_web/labels.ex:798
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:558
 #: lib/hll_conditional_actions_web/live/role_live/index.ex:505
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2152
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2182
 #: lib/hll_conditional_actions_web/live/vip_shop_live/packages.ex:486
 #, elixir-autogen, elixir-format
 msgid "Description"
 msgstr "Descrição"
 
 #: lib/hll_conditional_actions_web/live/attention_live.ex:246
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1067
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1395
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1096
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1424
 #, elixir-autogen, elixir-format
 msgid "Details"
 msgstr "Detalhes"
 
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:400
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:822
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1300
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:1505
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:1703
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:540
@@ -349,7 +348,8 @@ msgstr "Desativar"
 
 #: lib/hll_conditional_actions_web/components/briefing_components.ex:1158
 #: lib/hll_conditional_actions_web/components/diagnosis_components.ex:698
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1444
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:227
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1326
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:626
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:674
 #: lib/hll_conditional_actions_web/live/settings_live.ex:956
@@ -382,7 +382,7 @@ msgid "Duration (seconds)"
 msgstr "Duração (segundos)"
 
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:397
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:830
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1274
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:1700
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:980
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:1022
@@ -410,7 +410,7 @@ msgid "Email"
 msgstr "E-mail"
 
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:400
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:822
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1300
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:1489
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:1703
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:540
@@ -451,7 +451,7 @@ msgid "Event type"
 msgstr "Tipo de evento"
 
 #: lib/hll_conditional_actions_web/labels.ex:748
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1331
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1360
 #, elixir-autogen, elixir-format
 msgid "Every (seconds)"
 msgstr "A cada (segundos)"
@@ -467,7 +467,6 @@ msgid "Executed"
 msgstr "Executada"
 
 #: lib/hll_conditional_actions_web/labels.ex:1158
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1474
 #: lib/hll_conditional_actions_web/live/shop_live/account.ex:782
 #: lib/hll_conditional_actions_web/live/shop_live/order.ex:444
 #: lib/hll_conditional_actions_web/live/vip_shop_live/email_panel.ex:271
@@ -502,7 +501,7 @@ msgstr "Nome completo"
 
 #: lib/hll_conditional_actions_web/components/briefing_components.ex:2005
 #: lib/hll_conditional_actions_web/labels.ex:745
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2132
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2162
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:452
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:726
 #, elixir-autogen, elixir-format
@@ -511,7 +510,7 @@ msgstr "Jogo"
 
 #: lib/hll_conditional_actions_web/components/rule_builder.ex:1261
 #: lib/hll_conditional_actions_web/labels.ex:119
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1189
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1666
 #, elixir-autogen, elixir-format
 msgid "Game mode"
 msgstr "Modo de jogo"
@@ -544,8 +543,8 @@ msgstr "Hell Let Loose: Vietnam"
 msgid "History"
 msgstr "Histórico"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1057
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1361
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1086
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1390
 #, elixir-autogen, elixir-format
 msgid "If"
 msgstr "Se"
@@ -679,7 +678,6 @@ msgstr "Gerenciar usuários"
 
 #: lib/hll_conditional_actions_web/labels.ex:118
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:764
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:952
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:137
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:305
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:306
@@ -781,9 +779,9 @@ msgstr "Minha conta"
 #: lib/hll_conditional_actions_web/labels.ex:739
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:529
 #: lib/hll_conditional_actions_web/live/discord_live/index.ex:733
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1165
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1557
 #: lib/hll_conditional_actions_web/live/role_live/index.ex:438
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2099
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2129
 #: lib/hll_conditional_actions_web/live/season_live/form.ex:403
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:723
 #: lib/hll_conditional_actions_web/live/shop_live/register.ex:110
@@ -810,7 +808,7 @@ msgstr "Novo papel"
 #: lib/hll_conditional_actions_web/components/command_palette.ex:258
 #: lib/hll_conditional_actions_web/live/dashboard_live.ex:539
 #: lib/hll_conditional_actions_web/live/dashboard_live.ex:546
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:140
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:141
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:869
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:871
 #, elixir-autogen, elixir-format
@@ -952,7 +950,6 @@ msgstr "Plataforma"
 #: lib/hll_conditional_actions_web/labels.ex:255
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:814
 #: lib/hll_conditional_actions_web/live/execution_live/index.ex:521
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:898
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:1110
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:1130
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:1146
@@ -1046,7 +1043,7 @@ msgstr "Entre na sua conta para continuar."
 #: lib/hll_conditional_actions_web/components/ticket_settings_form.ex:431
 #: lib/hll_conditional_actions_web/labels.ex:743
 #: lib/hll_conditional_actions_web/labels.ex:801
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2141
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2171
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:635
 #, elixir-autogen, elixir-format
 msgid "Priority"
@@ -1126,7 +1123,7 @@ msgstr "Remover o papel \"%{name}\"?"
 msgid "Remove the rule \"%{name}\"?"
 msgstr "Remover a regra \"%{name}\"?"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:852
+#: lib/hll_conditional_actions_web/components/bench_components.ex:856
 #, elixir-autogen, elixir-format
 msgid "Remove this action"
 msgstr "Remover esta ação"
@@ -1188,12 +1185,12 @@ msgstr "Papéis"
 msgid "Rule"
 msgstr "Regra"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:639
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:640
 #, elixir-autogen, elixir-format
 msgid "Rule \"%{name}\" created."
 msgstr "Regra \"%{name}\" criada."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:652
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:653
 #, elixir-autogen, elixir-format
 msgid "Rule \"%{name}\" saved."
 msgstr "Regra \"%{name}\" salva."
@@ -1224,7 +1221,7 @@ msgstr "Regra removida."
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1322
 #: lib/hll_conditional_actions_web/live/role_live/index.ex:238
 #: lib/hll_conditional_actions_web/live/role_live/index.ex:283
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2213
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2243
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:48
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:89
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:694
@@ -1240,8 +1237,7 @@ msgstr "Regras"
 #: lib/hll_conditional_actions_web/live/account_live/show.ex:473
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:612
 #: lib/hll_conditional_actions_web/live/discord_live/index.ex:877
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:742
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1392
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:995
 #: lib/hll_conditional_actions_web/live/rule_live/simulate.ex:547
 #: lib/hll_conditional_actions_web/live/user_live/index.ex:878
 #: lib/hll_conditional_actions_web/live/vip_shop_live/payments_panel.ex:666
@@ -1254,8 +1250,8 @@ msgstr "Salvar"
 msgid "Save password"
 msgstr "Salvar senha"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1514
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1515
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1544
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1545
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:488
 #, elixir-autogen, elixir-format
 msgid "Save rule"
@@ -1266,8 +1262,8 @@ msgstr "Salvar regra"
 #: lib/hll_conditional_actions_web/live/account_live/show.ex:1040
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:511
 #: lib/hll_conditional_actions_web/live/role_live/index.ex:485
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1484
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1498
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1514
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1528
 #: lib/hll_conditional_actions_web/live/season_live/index.ex:114
 #: lib/hll_conditional_actions_web/live/season_live/show.ex:133
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:916
@@ -1294,7 +1290,6 @@ msgstr "Enviar uma mensagem no Discord"
 #: lib/hll_conditional_actions_web/live/execution_live/index.ex:423
 #: lib/hll_conditional_actions_web/live/execution_live/index.ex:520
 #: lib/hll_conditional_actions_web/live/feed_live.ex:274
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:698
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:1106
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:1112
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:1133
@@ -1480,8 +1475,8 @@ msgstr "Testar conexão"
 msgid "The rule"
 msgstr "A regra"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1058
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1378
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1087
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1407
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:276
 #, elixir-autogen, elixir-format
 msgid "Then"
@@ -1512,7 +1507,7 @@ msgstr "Tempo total de jogo (segundos)"
 
 #: lib/hll_conditional_actions_web/labels.ex:747
 #: lib/hll_conditional_actions_web/live/execution_live/index.ex:522
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1307
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1336
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:632
 #, elixir-autogen, elixir-format
 msgid "Trigger"
@@ -1558,7 +1553,7 @@ msgstr "Usuário"
 msgid "Users"
 msgstr "Usuários"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1528
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1608
 #: lib/hll_conditional_actions_web/components/rule_builder.ex:131
 #: lib/hll_conditional_actions_web/components/rule_builder.ex:150
 #: lib/hll_conditional_actions_web/components/rule_builder.ex:163
@@ -1630,11 +1625,10 @@ msgstr "Bem-vindo de volta, %{name}!"
 #: lib/hll_conditional_actions_web/components/rule_components.ex:715
 #: lib/hll_conditional_actions_web/components/rule_components.ex:1349
 #: lib/hll_conditional_actions_web/live/execution_live/index.ex:518
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:895
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1527
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1579
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1055
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1304
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1084
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1333
 #: lib/hll_conditional_actions_web/live/vip_shop_live/purchases.ex:369
 #, elixir-autogen, elixir-format
 msgid "When"
@@ -1660,7 +1654,7 @@ msgstr "Você não pode remover a sua própria conta."
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:213
 #: lib/hll_conditional_actions_web/live/marketplace_live.ex:64
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:51
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:110
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:111
 #: lib/hll_conditional_actions_web/live/season_live/form.ex:187
 #: lib/hll_conditional_actions_web/live/season_live/show.ex:40
 #: lib/hll_conditional_actions_web/live/server_live/index.ex:341
@@ -2059,8 +2053,8 @@ msgstr "(vazio)"
 msgid "A rule watches for something happening on your server and answers it: a warning, a switch, a kick."
 msgstr "Uma regra observa algo acontecendo no seu servidor e responde: um aviso, uma troca de time, um kick."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1022
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1872
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1028
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1902
 #, elixir-autogen, elixir-format
 msgid "Action"
 msgstr "Ação"
@@ -2085,7 +2079,7 @@ msgid "All"
 msgstr "Todos"
 
 #: lib/hll_conditional_actions_web/labels.ex:501
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1191
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1668
 #, elixir-autogen, elixir-format
 msgid "Any"
 msgstr "Qualquer"
@@ -2108,8 +2102,8 @@ msgstr "Comparação"
 msgid "Events arriving from CRCON, as they happen"
 msgstr "Eventos chegando do CRCON, ao vivo"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1528
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1565
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1608
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1645
 #: lib/hll_conditional_actions_web/components/rule_builder.ex:415
 #, elixir-autogen, elixir-format
 msgid "Field"
@@ -2154,12 +2148,12 @@ msgstr "Apenas simulação"
 msgid "State"
 msgstr "Estado"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2106
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2136
 #, elixir-autogen, elixir-format
 msgid "Warn players who team kill"
 msgstr "Avisar quem abate aliados"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2157
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2187
 #, elixir-autogen, elixir-format
 msgid "What is this rule for? Your fellow admins will thank you."
 msgstr "Para que serve esta regra? Os outros admins agradecem."
@@ -2210,7 +2204,7 @@ msgstr "esta regra não tem condição a verificar"
 msgid "Your sign in form had been open too long. Please try again."
 msgstr "Seu formulário de login ficou aberto tempo demais. Tente novamente."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:846
+#: lib/hll_conditional_actions_web/components/bench_components.ex:850
 #, elixir-autogen, elixir-format
 msgid "Duplicate this action"
 msgstr "Duplicar esta ação"
@@ -2239,12 +2233,12 @@ msgstr "Carregando"
 msgid "More actions"
 msgstr "Mais ações"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:840
+#: lib/hll_conditional_actions_web/components/bench_components.ex:844
 #, elixir-autogen, elixir-format
 msgid "Move this action down"
 msgstr "Mover esta ação para baixo"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:832
+#: lib/hll_conditional_actions_web/components/bench_components.ex:836
 #, elixir-autogen, elixir-format
 msgid "Move this action up"
 msgstr "Mover esta ação para cima"
@@ -2265,7 +2259,7 @@ msgstr "Mover esta condição para cima"
 msgid "Navigation"
 msgstr "Navegação"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1292
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1321
 #, elixir-autogen, elixir-format
 msgid "Still needs your attention:"
 msgstr "Ainda precisa da sua atenção:"
@@ -2283,7 +2277,7 @@ msgstr "%{percent}% de todas as execuções"
 #: lib/hll_conditional_actions_web/components/layouts.ex:172
 #: lib/hll_conditional_actions_web/components/overview.ex:58
 #: lib/hll_conditional_actions_web/controllers/two_factor_html/code_form.html.heex:6
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1157
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1186
 #: lib/hll_conditional_actions_web/live/ticket_live/setup.ex:869
 #, elixir-autogen, elixir-format
 msgid "Back"
@@ -2618,8 +2612,8 @@ msgid "Greets every player by name as they connect."
 msgstr "Saúda cada jogador pelo nome assim que ele conecta."
 
 #: lib/hll_conditional_actions_web/labels.ex:744
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1754
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2113
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1784
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2143
 #, elixir-autogen, elixir-format
 msgid "Group"
 msgstr "Grupo"
@@ -2805,19 +2799,18 @@ msgid_plural "%{count} hours"
 msgstr[0] "%{count} hora"
 msgstr[1] "%{count} horas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2485
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2515
 #, elixir-autogen, elixir-format
 msgid "1 week"
 msgstr "1 semana"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1817
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1847
 #, elixir-autogen, elixir-format
 msgid "Forget an offence after"
 msgstr "Esquecer uma infração depois de"
 
 #: lib/hll_conditional_actions_web/components/ui.ex:1044
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:368
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:793
 #: lib/hll_conditional_actions_web/live/ticket_live/settings.ex:497
 #: lib/hll_conditional_actions_web/live/vip_shop_live/overview.ex:317
 #: lib/hll_conditional_actions_web/live/vip_shop_live/payments_panel.ex:196
@@ -2826,7 +2819,7 @@ msgstr "Esquecer uma infração depois de"
 msgid "Off"
 msgstr "Desligado"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2121
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2151
 #, elixir-autogen, elixir-format
 msgid "Seeding, anti-cheat, events…"
 msgstr "Seeding, anti-cheat, eventos…"
@@ -2998,7 +2991,7 @@ msgid "Too many wrong codes. Try again in %{seconds} seconds."
 msgstr "Códigos errados demais. Tente de novo em %{seconds} segundos."
 
 #: lib/hll_conditional_actions_web/live/account_live/show.ex:887
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:814
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1292
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:1016
 #: lib/hll_conditional_actions_web/live/vip_shop_live/payments_panel.ex:370
 #: lib/hll_conditional_actions_web/live/vip_shop_live/payments_panel.ex:371
@@ -3144,7 +3137,7 @@ msgstr[1] "%{count} condições"
 msgid "Behaviour"
 msgstr "Comportamento"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1748
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1778
 #, elixir-autogen, elixir-format
 msgid "Condition"
 msgstr "Condição"
@@ -3314,7 +3307,7 @@ msgstr "Conectar um servidor"
 msgid "Connect a server first"
 msgstr "Conecte um servidor primeiro"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:119
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:120
 #, elixir-autogen, elixir-format
 msgid "Connect a server first: a rule needs somewhere to run."
 msgstr "Conecte um servidor primeiro: uma regra precisa de um lugar para rodar."
@@ -3638,8 +3631,9 @@ msgstr "Tudo em ordem"
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:1271
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:1331
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:1450
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:986
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1036
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1442
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1585
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1599
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:140
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:136
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:308
@@ -3663,8 +3657,9 @@ msgstr "Atenção"
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:1272
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:1335
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:1451
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:986
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1039
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1445
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1586
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1600
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:141
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:137
 #: lib/hll_conditional_actions_web/live/match_live/show.ex:320
@@ -4580,7 +4575,7 @@ msgstr "Melhor do time"
 msgid "Checking with Discord..."
 msgstr "Verificando com o Discord..."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1117
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1197
 #: lib/hll_conditional_actions_web/components/discord_components.ex:55
 #, elixir-autogen, elixir-format
 msgid "Choose a webhook"
@@ -4607,7 +4602,7 @@ msgstr "Não foi possível remover esse webhook."
 msgid "Custom"
 msgstr "Personalizados"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1688
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1768
 #: lib/hll_conditional_actions_web/components/rule_components.ex:1707
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1112
 #: lib/hll_conditional_actions_web/live/shop_live/account.ex:779
@@ -4668,7 +4663,7 @@ msgstr "Editar webhook"
 msgid "Embed"
 msgstr "Embed"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1207
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1287
 #: lib/hll_conditional_actions_web/components/discord_components.ex:146
 #, elixir-autogen, elixir-format
 msgid "Empty: a single message per server, edited forever. With a placeholder, a new message whenever its value changes."
@@ -4771,7 +4766,7 @@ msgstr "Máximo por partida"
 msgid "New webhook"
 msgstr "Novo webhook"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1147
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1227
 #: lib/hll_conditional_actions_web/components/discord_components.ex:41
 #, elixir-autogen, elixir-format
 msgid "No Discord webhook is registered yet."
@@ -4782,13 +4777,13 @@ msgstr "Nenhum webhook do Discord cadastrado ainda."
 msgid "No webhook yet"
 msgstr "Nenhum webhook ainda"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1338
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1418
 #: lib/hll_conditional_actions_web/components/discord_components.ex:169
 #, elixir-autogen, elixir-format
 msgid "Nobody is pinged unless listed here. Write <@&id> in the text to mention the role."
 msgstr "Ninguém é notificado se não estiver listado aqui. Escreva <@&id> no texto para mencionar o cargo."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1689
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1769
 #: lib/hll_conditional_actions_web/components/rule_components.ex:1708
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:908
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:971
@@ -4851,8 +4846,8 @@ msgstr "Enviar uma mensagem nova"
 msgid "Post inside an existing thread."
 msgstr "Postar dentro de um tópico existente."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1596
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1717
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1676
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1797
 #: lib/hll_conditional_actions_web/components/discord_components.ex:269
 #: lib/hll_conditional_actions_web/live/achievement_live.ex:769
 #, elixir-autogen, elixir-format
@@ -4864,7 +4859,7 @@ msgstr "Prévia"
 msgid "Queued"
 msgstr "Na fila"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1149
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1229
 #: lib/hll_conditional_actions_web/components/discord_components.ex:43
 #: lib/hll_conditional_actions_web/live/ticket_live/settings.ex:677
 #, elixir-autogen, elixir-format
@@ -4913,7 +4908,7 @@ msgstr "URL do avatar do remetente"
 msgid "Sender name"
 msgstr "Nome do remetente"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:923
+#: lib/hll_conditional_actions_web/components/bench_components.ex:928
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:1339
 #: lib/hll_conditional_actions_web/live/discord_live/index.ex:866
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:2071
@@ -4977,7 +4972,7 @@ msgstr "URL da miniatura"
 msgid "Tiers"
 msgstr "Divisões"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1244
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1324
 #: lib/hll_conditional_actions_web/labels.ex:781
 #: lib/hll_conditional_actions_web/live/vip_shop_live/storefront_panel.ex:462
 #, elixir-autogen, elixir-format
@@ -4993,7 +4988,7 @@ msgstr "Título"
 msgid "Today"
 msgstr "Hoje"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1111
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1191
 #: lib/hll_conditional_actions_web/labels.ex:780
 #, elixir-autogen, elixir-format
 msgid "Webhook"
@@ -5034,7 +5029,7 @@ msgstr "Vitória ou derrota"
 msgid "Worst of the team"
 msgstr "Pior do time"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1672
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1752
 #: lib/hll_conditional_actions_web/components/discord_components.ex:298
 #, elixir-autogen, elixir-format
 msgid "Write a text or an embed to see it here."
@@ -5499,7 +5494,6 @@ msgstr "Tickets por jogador por hora"
 msgid "Watchlist"
 msgstr "Watchlist"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:793
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:1099
 #: lib/hll_conditional_actions_web/live/ticket_live/settings.ex:497
 #, elixir-autogen, elixir-format
@@ -5609,7 +5603,8 @@ msgid "Medic's pride"
 msgstr "Orgulho do médico"
 
 #: lib/hll_conditional_actions_web/components/live_components.ex:1382
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1193
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1670
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:76
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:670
 #, elixir-autogen, elixir-format
 msgid "Offensive"
@@ -5626,7 +5621,8 @@ msgid "Sharpshooter"
 msgstr "Atirador de elite"
 
 #: lib/hll_conditional_actions_web/components/live_components.ex:1383
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1194
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1671
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:77
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:671
 #, elixir-autogen, elixir-format
 msgid "Skirmish"
@@ -5659,7 +5655,8 @@ msgid "Voice of the team"
 msgstr "Voz do time"
 
 #: lib/hll_conditional_actions_web/components/live_components.ex:1381
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1192
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1669
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:75
 #: lib/hll_conditional_actions_web/live/match_live/index.ex:669
 #, elixir-autogen, elixir-format
 msgid "Warfare"
@@ -6101,12 +6098,12 @@ msgstr "Não foi possível pausar essa regra."
 msgid "Could not resume that rule."
 msgstr "Não foi possível retomar essa regra."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2399
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2429
 #, elixir-autogen, elixir-format
 msgid "Creates a new group %{group}."
 msgstr "Cria um novo grupo %{group}."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2398
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2428
 #, elixir-autogen, elixir-format
 msgid "Joins the group %{group}."
 msgstr "Entra no grupo %{group}."
@@ -6171,7 +6168,7 @@ msgstr "Escolha um momento no futuro."
 msgid "Pick a valid date and time."
 msgstr "Escolha uma data e hora válidas."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2394
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2424
 #, elixir-autogen, elixir-format
 msgid "Pick an existing group or type a new one."
 msgstr "Escolha um grupo existente ou digite um novo."
@@ -6240,7 +6237,7 @@ msgstr "retomada"
 #: lib/hll_conditional_actions_web/live/metrics_live.ex:395
 #: lib/hll_conditional_actions_web/live/player_live/parts.ex:44
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1985
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2458
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2488
 #: lib/hll_conditional_actions_web/relative_time.ex:36
 #, elixir-autogen, elixir-format
 msgid "%{count} h"
@@ -6252,7 +6249,7 @@ msgstr "%{count} h"
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:688
 #: lib/hll_conditional_actions_web/live/metrics_live.ex:394
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1617
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2459
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2489
 #: lib/hll_conditional_actions_web/live/shop_live/reset_password.ex:96
 #: lib/hll_conditional_actions_web/live/ticket_live/setup.ex:557
 #: lib/hll_conditional_actions_web/relative_time.ex:35
@@ -6262,7 +6259,7 @@ msgstr "%{count} min"
 
 #: lib/hll_conditional_actions_web/live/inbox_live.ex:687
 #: lib/hll_conditional_actions_web/live/metrics_live.ex:393
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2460
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2490
 #: lib/hll_conditional_actions_web/live/ticket_live/setup.ex:560
 #, elixir-autogen, elixir-format
 msgid "%{count} s"
@@ -6325,7 +6322,7 @@ msgstr "1 é quem mais abate por minuto."
 msgid "1 means the most vehicles destroyed."
 msgstr "1 é quem mais destruiu veículos."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2444
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2474
 #, elixir-autogen, elixir-format
 msgid "; repeat offences within %{window} escalate to the next action."
 msgstr "; reincidências dentro de %{window} avançam para a próxima ação."
@@ -6345,7 +6342,7 @@ msgstr "Um nome de jogador ou uma linha de chat"
 msgid "Combat score this match."
 msgstr "Pontuação de combate nesta partida."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1992
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2022
 #, elixir-autogen, elixir-format
 msgid "Daily cap"
 msgstr "Limite diário"
@@ -6376,17 +6373,17 @@ msgstr "Não se aplica a"
 msgid "Doesn't apply to %{who}."
 msgstr "Não se aplica a %{who}."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2431
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2461
 #, elixir-autogen, elixir-format
 msgid "Each player can trigger this at most %{count}× per day"
 msgstr "Cada jogador pode acionar isto no máximo %{count}× por dia"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2425
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2455
 #, elixir-autogen, elixir-format
 msgid "Each player can trigger this at most %{count}× per day, at least %{gap} apart"
 msgstr "Cada jogador pode acionar isto no máximo %{count}× por dia, com pelo menos %{gap} de intervalo"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2434
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2464
 #, elixir-autogen, elixir-format
 msgid "Each player can trigger this at most once every %{gap}"
 msgstr "Cada jogador pode acionar isto no máximo uma vez a cada %{gap}"
@@ -6436,7 +6433,7 @@ msgstr "Abates na partida atual."
 msgid "Kills per minute on this map."
 msgstr "Abates por minuto neste mapa."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1962
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1992
 #, elixir-autogen, elixir-format
 msgid "Make the same player wait before this rule can fire for them again."
 msgstr "Faz o mesmo jogador esperar antes que esta regra possa disparar para ele de novo."
@@ -6451,7 +6448,7 @@ msgstr "Mais usados"
 msgid "No check: the actions run every time."
 msgstr "Sem verificação: as ações rodam sempre."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2439
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2469
 #, elixir-autogen, elixir-format
 msgid "No limits: this fires every time its conditions hold"
 msgstr "Sem limites: dispara toda vez que as condições forem atendidas"
@@ -6521,7 +6518,7 @@ msgstr "Jogadores no mesmo time do jogador."
 msgid "Players waiting to join."
 msgstr "Jogadores esperando para entrar."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2011
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2041
 #, elixir-autogen, elixir-format
 msgid "Players who hold VIP on the server."
 msgstr "Jogadores que têm VIP no servidor."
@@ -6561,7 +6558,7 @@ msgstr "Segundos jogados neste servidor, desde sempre."
 msgid "Steam, Epic, Xbox or PlayStation."
 msgstr "Steam, Epic, Xbox ou PlayStation."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1993
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2023
 #, elixir-autogen, elixir-format
 msgid "Stop after a number of firings per player in 24 hours."
 msgstr "Para depois de um número de disparos por jogador em 24 horas."
@@ -6676,7 +6673,7 @@ msgstr "O time dele está a um ponto de perder."
 msgid "Their team is one point from winning."
 msgstr "O time dele está a um ponto de vencer."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2027
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2057
 #, elixir-autogen, elixir-format
 msgid "These players are skipped before any condition is checked. CRCON does not say who is an admin, so exempt your staff by the flag you give them."
 msgstr "Estes jogadores são ignorados antes de qualquer condição ser verificada. O CRCON não informa quem é admin, então isente sua equipe pela flag que você dá a ela."
@@ -6686,7 +6683,7 @@ msgstr "Estes jogadores são ignorados antes de qualquer condição ser verifica
 msgid "This pattern is not valid: %{reason}"
 msgstr "Este padrão não é válido: %{reason}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2001
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2031
 #, elixir-autogen, elixir-format
 msgid "Times per player per day"
 msgstr "Vezes por jogador por dia"
@@ -6696,12 +6693,12 @@ msgstr "Vezes por jogador por dia"
 msgid "Try the pattern on some text"
 msgstr "Teste o padrão em algum texto"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2017
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2047
 #, elixir-autogen, elixir-format
 msgid "Type a flag, then Enter"
 msgstr "Digite uma flag e tecle Enter"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2023
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2053
 #, elixir-autogen, elixir-format
 msgid "Type a player ID, then Enter"
 msgstr "Digite um ID de jogador e tecle Enter"
@@ -6711,13 +6708,13 @@ msgstr "Digite um ID de jogador e tecle Enter"
 msgid "Type a value, then Enter"
 msgstr "Digite um valor e tecle Enter"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1977
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2007
 #, elixir-autogen, elixir-format
 msgid "Unit"
 msgstr "Unidade"
 
 #: lib/hll_conditional_actions_web/components/rule_builder.ex:1350
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1373
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1908
 #, elixir-autogen, elixir-format
 msgid "VIPs"
 msgstr "VIPs"
@@ -6727,7 +6724,7 @@ msgstr "VIPs"
 msgid "Vehicles destroyed this match."
 msgstr "Veículos destruídos nesta partida."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1971
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2001
 #, elixir-autogen, elixir-format
 msgid "Wait at least"
 msgstr "Esperar pelo menos"
@@ -6782,14 +6779,14 @@ msgstr "Se ele está sozinho num esquadrão de tanque."
 msgid "Whether they lead their squad."
 msgstr "Se ele lidera o esquadrão."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2408
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2438
 #: lib/hll_conditional_actions_web/live/rule_live/recipe_wizard.ex:503
 #: lib/hll_conditional_actions_web/live/ticket_live/settings.ex:616
 #, elixir-autogen, elixir-format
 msgid "hours"
 msgstr "horas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2408
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2438
 #, elixir-autogen, elixir-format
 msgid "minutes"
 msgstr "minutos"
@@ -6799,7 +6796,7 @@ msgstr "minutos"
 msgid "players flagged %{flags}"
 msgstr "jogadores com a flag %{flags}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2408
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2438
 #: lib/hll_conditional_actions_web/live/ticket_live/setup.ex:1183
 #, elixir-autogen, elixir-format
 msgid "seconds"
@@ -7175,7 +7172,7 @@ msgstr "Verificado enquanto você digita, com as mesmas regras do construtor. O 
 msgid "Continue editing"
 msgstr "Continuar editando"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1617
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1647
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:1149
 #: lib/hll_conditional_actions_web/live/ticket_live/settings.ex:540
 #, elixir-autogen, elixir-format
@@ -7209,13 +7206,13 @@ msgstr "Rascunho pendente"
 msgid "Draft published."
 msgstr "Rascunho publicado."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:683
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:684
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:787
 #, elixir-autogen, elixir-format
 msgid "Draft saved. The engine keeps running the published rule."
 msgstr "Rascunho salvo. O motor continua executando a regra publicada."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1257
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1710
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:360
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:414
 #, elixir-autogen, elixir-format
@@ -7243,7 +7240,7 @@ msgstr "Apenas arquivos .json podem ser importados."
 msgid "Paste a rules export or upload the file. Imported rules always arrive disabled, so you can read them over before switching them on."
 msgstr "Cole uma exportação de regras ou envie o arquivo. Regras importadas sempre chegam desativadas, para você revisá-las antes de ativar."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1513
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1543
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:1138
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:480
 #, elixir-autogen, elixir-format
@@ -7255,7 +7252,7 @@ msgstr "Publicar"
 msgid "Publish this draft? The engine starts using it right away."
 msgstr "Publicar este rascunho? O motor passa a usá-lo imediatamente."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:667
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:668
 #, elixir-autogen, elixir-format
 msgid "Rule \"%{name}\" published."
 msgstr "Regra \"%{name}\" publicada."
@@ -7276,7 +7273,7 @@ msgstr "Regra publicada."
 msgid "Rule saved."
 msgstr "Regra salva."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1490
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1520
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:470
 #, elixir-autogen, elixir-format
 msgid "Save draft"
@@ -7426,7 +7423,7 @@ msgstr "Selecionar %{name}"
 msgid "Select every rule shown"
 msgstr "Selecionar todas as regras exibidas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1207
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1236
 #, elixir-autogen, elixir-format
 msgid "You have unsaved changes to this rule. Leave without saving?"
 msgstr "Esta regra tem alterações não salvas. Sair sem salvar?"
@@ -7866,7 +7863,7 @@ msgstr "E-mail do remetente"
 msgid "Sending failed: %{reason}"
 msgstr "O envio falhou: %{reason}"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:209
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:219
 #: lib/hll_conditional_actions_web/live/vip_shop_live/settings.ex:325
 #, elixir-autogen, elixir-format
 msgid "Settings saved."
@@ -8052,6 +8049,7 @@ msgstr "Seu nome no jogo"
 #: lib/hll_conditional_actions_web/components/rule_components.ex:1718
 #: lib/hll_conditional_actions_web/components/rule_components.ex:1723
 #: lib/hll_conditional_actions_web/live/discord_live/index.ex:333
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2045
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1010
 #, elixir-autogen, elixir-format
 msgid "failed"
@@ -9064,7 +9062,7 @@ msgstr "(ainda não)"
 msgid "(nothing is sent)"
 msgstr "(nada é enviado)"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1565
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1645
 #, elixir-autogen, elixir-format
 msgid "(up to 25)"
 msgstr "(até 25)"
@@ -9242,7 +9240,7 @@ msgid_plural "%{count} groups"
 msgstr[0] "%{count} grupo"
 msgstr[1] "%{count} grupos"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2482
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2512
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:1866
 #, elixir-autogen, elixir-format
 msgid "1 h"
@@ -9506,7 +9504,7 @@ msgstr[1] "%{count} não"
 msgid "10 min"
 msgstr "10 min"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2480
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2510
 #, elixir-autogen, elixir-format
 msgid "15 min"
 msgstr "15 min"
@@ -9527,7 +9525,7 @@ msgstr "1º chamado"
 msgid "1–3 min"
 msgstr "1–3 min"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2484
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2514
 #, elixir-autogen, elixir-format
 msgid "24 h"
 msgstr "24 h"
@@ -9557,7 +9555,7 @@ msgstr "3 dias"
 msgid "3 min"
 msgstr "3 min"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2481
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2511
 #, elixir-autogen, elixir-format
 msgid "30 min"
 msgstr "30 min"
@@ -9582,7 +9580,7 @@ msgstr "5 min"
 msgid "5–15 min"
 msgstr "5–15 min"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2483
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2513
 #, elixir-autogen, elixir-format
 msgid "6 h"
 msgstr "6 h"
@@ -9607,7 +9605,7 @@ msgstr "Um servidor desativado é ignorado pelo engine."
 msgid "A new server starts empty: no module, no rule. Nothing acts in the game until you say so."
 msgstr "Servidor novo começa vazio: nenhum módulo, nenhuma regra. Nada age no jogo até você mandar."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1335
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1415
 #, elixir-autogen, elixir-format
 msgid "A role id, then Enter"
 msgstr "Um id de cargo e tecle Enter"
@@ -9648,7 +9646,7 @@ msgstr "Chaves da API"
 msgid "Account of %{name} active"
 msgstr "Conta de %{name} ativa"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:814
+#: lib/hll_conditional_actions_web/components/bench_components.ex:818
 #, elixir-autogen, elixir-format
 msgid "Action %{number} of %{total}"
 msgstr "Ação %{number} de %{total}"
@@ -9678,7 +9676,7 @@ msgstr "Adicione o primeiro"
 msgid "Adjust it in the builder"
 msgstr "Ajustar na bancada"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1180
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1260
 #, elixir-autogen, elixir-format
 msgid "Aggregate"
 msgstr "Agregar"
@@ -9698,7 +9696,7 @@ msgstr "Todos %{game}"
 msgid "All versions"
 msgstr "Todas as versões"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1451
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1531
 #, elixir-autogen, elixir-format
 msgid "Allied blue"
 msgstr "Azul dos Aliados"
@@ -9714,14 +9712,14 @@ msgstr "Aliados (EUA)"
 msgid "Allies hold %{allied} of %{total} sectors"
 msgstr "Aliados controlam %{allied} de %{total} setores"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1449
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1529
 #: lib/hll_conditional_actions_web/components/ticket_settings_form.ex:529
 #: lib/hll_conditional_actions_web/live/vip_shop_live/storefront_panel.ex:940
 #, elixir-autogen, elixir-format
 msgid "Amber"
 msgstr "Âmbar"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1698
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1778
 #, elixir-autogen, elixir-format
 msgid "An approximate drawing. Discord may show it a little differently on a phone."
 msgstr "Desenho aproximado. O Discord pode mostrar um pouco diferente no celular."
@@ -9750,7 +9748,7 @@ msgstr "Resposta fora do horário"
 msgid "Applied to the draft. The engine keeps running the published rule."
 msgstr "Aplicado no rascunho. O motor continua rodando a regra publicada."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1610
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1640
 #, elixir-autogen, elixir-format
 msgid "Apply and go back to visual"
 msgstr "Aplicar e voltar ao visual"
@@ -9774,7 +9772,7 @@ msgstr "abr"
 msgid "April"
 msgstr "abril"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:896
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:174
 #: lib/hll_conditional_actions_web/live/role_live/index.ex:538
 #, elixir-autogen, elixir-format
 msgid "Area"
@@ -9821,7 +9819,7 @@ msgstr "Tempo médio por dia nos últimos %{count} dias"
 msgid "Average time"
 msgstr "Médio"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1452
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1532
 #, elixir-autogen, elixir-format
 msgid "Axis orange"
 msgstr "Laranja do Eixo"
@@ -9899,7 +9897,7 @@ msgstr[1] "Banir por %{count} horas"
 msgid "Banned"
 msgstr "Banido:"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1272
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1352
 #, elixir-autogen, elixir-format
 msgid "Bar colour"
 msgstr "Cor da faixa"
@@ -10314,7 +10312,7 @@ msgstr "Discord e e-mail em"
 msgid "Discord channel"
 msgstr "Canal do Discord"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:618
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:619
 #, elixir-autogen, elixir-format
 msgid "Discord did not answer. Try again in a moment."
 msgstr "O Discord não respondeu. Tente de novo em instantes."
@@ -10329,7 +10327,7 @@ msgstr "O Discord não aceitou o aviso: %{reason}"
 msgid "Discord notice"
 msgstr "Aviso no Discord"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:611
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:612
 #, elixir-autogen, elixir-format
 msgid "Discord refused the test: %{reason}"
 msgstr "O Discord recusou o teste: %{reason}"
@@ -10411,7 +10409,7 @@ msgstr "Editar %{name}"
 msgid "Edit categories"
 msgstr "Editar categorias"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1163
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1243
 #, elixir-autogen, elixir-format
 msgid "Edit in place"
 msgstr "Editar no lugar"
@@ -10469,7 +10467,7 @@ msgstr "Todos os servidores %{game}"
 msgid "Every player"
 msgstr "Todos os jogadores"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1181
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1261
 #, elixir-autogen, elixir-format
 msgid "Every player of one sweep in a single message"
 msgstr "Todos os jogadores de uma varredura num envio só"
@@ -10595,12 +10593,12 @@ msgstr "fevereiro"
 msgid "Feed"
 msgstr "Feed"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1537
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1617
 #, elixir-autogen, elixir-format
 msgid "Field name"
 msgstr "Nome do campo"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1546
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1626
 #, elixir-autogen, elixir-format
 msgid "Field value"
 msgstr "Valor do campo"
@@ -10809,7 +10807,7 @@ msgstr "Parada enquanto você lê"
 msgid "Hours"
 msgstr "Horas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1625
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1655
 #, elixir-autogen, elixir-format
 msgid "How the groups combine"
 msgstr "Como os grupos se combinam"
@@ -10831,7 +10829,7 @@ msgstr "Como o jogador vê"
 msgid "How the rule will look"
 msgstr "Como a regra vai ficar"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1674
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1704
 #, elixir-autogen, elixir-format
 msgid "How this group's conditions combine"
 msgstr "Como as condições deste grupo se combinam"
@@ -10868,7 +10866,7 @@ msgstr "Ignorar maiúsculas"
 msgid "Imported"
 msgstr "Importada"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1169
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1249
 #, elixir-autogen, elixir-format
 msgid "In a thread"
 msgstr "Em uma thread"
@@ -11065,7 +11063,6 @@ msgid "Kick %{player}"
 msgstr "Expulsar %{player}"
 
 #: lib/hll_conditional_actions_web/components/live_components.ex:1082
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1473
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1036
 #, elixir-autogen, elixir-format
 msgid "Kicked"
@@ -11108,7 +11105,7 @@ msgstr "Últimos 30 dias"
 msgid "Last 7 days"
 msgstr "Últimos 7 dias"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1681
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1761
 #, elixir-autogen, elixir-format
 msgid "Last delivery of this action"
 msgstr "Último envio desta ação"
@@ -11144,7 +11141,7 @@ msgstr "Últimas execuções"
 msgid "Latest release"
 msgstr "Última versão"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1453
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1533
 #: lib/hll_conditional_actions_web/components/ticket_settings_form.ex:532
 #: lib/hll_conditional_actions_web/live/vip_shop_live/storefront_panel.ex:942
 #, elixir-autogen, elixir-format
@@ -11188,7 +11185,7 @@ msgstr "Nível %{level}"
 msgid "Light"
 msgstr "Claro"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1448
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1528
 #: lib/hll_conditional_actions_web/components/ticket_settings_form.ex:530
 #: lib/hll_conditional_actions_web/live/vip_shop_live/storefront_panel.ex:938
 #, elixir-autogen, elixir-format
@@ -11261,7 +11258,7 @@ msgstr "Prioridade mínima para mencionar"
 msgid "Manage servers"
 msgstr "Gerenciar servidores"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1125
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1205
 #, elixir-autogen, elixir-format
 msgid "Manage webhooks"
 msgstr "Gerenciar webhooks"
@@ -11329,7 +11326,7 @@ msgstr "Mediana"
 msgid "Mention"
 msgstr "Mencionar"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1333
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1413
 #: lib/hll_conditional_actions_web/components/notifications_panel.ex:233
 #, elixir-autogen, elixir-format
 msgid "Mentions"
@@ -11418,6 +11415,7 @@ msgid "More for this condition"
 msgstr "Mais opções desta condição"
 
 #: lib/hll_conditional_actions_web/components/ticket_components.ex:588
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1858
 #: lib/hll_conditional_actions_web/live/player_live/show.ex:1854
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:1012
 #, elixir-autogen, elixir-format
@@ -11429,7 +11427,7 @@ msgstr "Mais opções"
 msgid "More settings"
 msgstr "Mais ajustes"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1344
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1424
 #, elixir-autogen, elixir-format
 msgid "More: text outside the card, footer, sender"
 msgstr "Mais: texto fora do cartão, rodapé, remetente"
@@ -11473,7 +11471,7 @@ msgstr "Nome ou ID do jogador"
 msgid "Needs you"
 msgstr "Precisa de você"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2010
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2040
 #, elixir-autogen, elixir-format
 msgid "Never VIPs"
 msgstr "Nunca VIPs"
@@ -11498,12 +11496,12 @@ msgstr "Não chegou a ser verificado · espera de %{seconds} s"
 msgid "Never checked · limit of %{max} per player"
 msgstr "Não chegou a ser verificado · limite de %{max} por jogador"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2015
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2045
 #, elixir-autogen, elixir-format
 msgid "Never players with any of these flags"
 msgstr "Nunca jogadores com alguma destas flags"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2021
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2051
 #, elixir-autogen, elixir-format
 msgid "Never these players"
 msgstr "Nunca estes jogadores"
@@ -11608,7 +11606,7 @@ msgstr "Nenhum item com esses filtros."
 msgid "No ladder: every run does every action."
 msgstr "Sem escada: todo disparo roda todas as ações."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2088
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2118
 #, elixir-autogen, elixir-format
 msgid "No name yet"
 msgstr "Ainda sem nome"
@@ -11848,7 +11846,7 @@ msgstr "Nada enviado ainda"
 msgid "Nothing with “%{term}” among players, rules, tickets and matches."
 msgstr "Nada com “%{term}” em jogadores, regras, tickets e partidas."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1720
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1800
 #, elixir-autogen, elixir-format
 msgid "Nothing written yet: the texts of this action show here as the player reads them."
 msgstr "Nada escrito ainda: os textos desta ação aparecem aqui como o jogador os lê."
@@ -11952,7 +11950,7 @@ msgstr "Em quais servidores?"
 msgid "Once created, you follow the simulation on the rule's page and go live when you want."
 msgstr "Depois de criada, você acompanha a simulação na página da regra e ativa quando quiser."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1164
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1244
 #, elixir-autogen, elixir-format
 msgid "One message, edited on every run"
 msgstr "Uma mensagem só, atualizada a cada disparo"
@@ -12026,7 +12024,7 @@ msgstr "Ver pedido"
 msgid "Opened ticket #%{id}"
 msgstr "Abriu o ticket #%{id}"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1170
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1250
 #, elixir-autogen, elixir-format
 msgid "Opens a post once and keeps posting in it"
 msgstr "Abre um post uma vez e continua postando nele"
@@ -12253,7 +12251,7 @@ msgstr "Jogando agora"
 msgid "Playing on %{server}"
 msgstr "Jogando no %{server}"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1191
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1271
 #, elixir-autogen, elixir-format
 msgid "Posts without a notification"
 msgstr "Posta sem notificar ninguém"
@@ -12281,18 +12279,18 @@ msgstr "Progresso"
 msgid "Protection"
 msgstr "Proteção"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1061
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1390
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1090
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1419
 #, elixir-autogen, elixir-format
 msgid "Protections"
 msgstr "Proteções"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1511
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1541
 #, elixir-autogen, elixir-format
 msgid "Publish edits"
 msgstr "Publicar edições"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1512
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1542
 #, elixir-autogen, elixir-format
 msgid "Publish in simulation"
 msgstr "Publicar em simulação"
@@ -12364,7 +12362,7 @@ msgstr "Pronta para agir"
 msgid "Ready to act for real"
 msgstr "Pronta para agir de verdade"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1110
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1139
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:89
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:693
 #, elixir-autogen, elixir-format
@@ -12413,7 +12411,7 @@ msgstr "Reconectar"
 msgid "Reconnecting the log stream…"
 msgstr "Reconectando a transmissão de logs…"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1450
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1530
 #: lib/hll_conditional_actions_web/components/ticket_settings_form.ex:528
 #, elixir-autogen, elixir-format
 msgid "Red"
@@ -12434,7 +12432,7 @@ msgstr "Soltar"
 msgid "Remove %{command}"
 msgstr "Remover %{command}"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1552
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1632
 #, elixir-autogen, elixir-format
 msgid "Remove field"
 msgstr "Remover campo"
@@ -12539,17 +12537,17 @@ msgid_plural "Rule “%{rule}” failed %{count}×"
 msgstr[0] "Regra “%{rule}” falhou 1×"
 msgstr[1] "Regra “%{rule}” falhou %{count}×"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2212
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2242
 #, elixir-autogen, elixir-format
 msgid "Rules / %{group}"
 msgstr "Regras / %{group}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2211
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2241
 #, elixir-autogen, elixir-format
 msgid "Rules / New"
 msgstr "Regras / Nova"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1111
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1140
 #, elixir-autogen, elixir-format
 msgid "Rules / Recipes"
 msgstr "Regras / Receitas"
@@ -12616,7 +12614,7 @@ msgstr "Disparos · 30 dias"
 msgid "Runs · 7 days"
 msgstr "Disparos · 7 dias"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:943
+#: lib/hll_conditional_actions_web/components/bench_components.ex:948
 #, elixir-autogen, elixir-format
 msgid "Save action"
 msgstr "Salvar ação"
@@ -12860,7 +12858,7 @@ msgstr "Venda VIP com Stripe ou Mercado Pago, entrega automática."
 msgid "Send"
 msgstr "Enviar"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:923
+#: lib/hll_conditional_actions_web/components/bench_components.ex:928
 #, elixir-autogen, elixir-format
 msgid "Send a test to the channel"
 msgstr "Enviar teste para o canal"
@@ -12969,7 +12967,7 @@ msgstr "Mostrar menos"
 msgid "Showing %{shown} of %{total}"
 msgstr "Mostrando %{shown} de %{total}"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1190
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1270
 #, elixir-autogen, elixir-format
 msgid "Silent"
 msgstr "Silenciosa"
@@ -13048,7 +13046,7 @@ msgstr "Ordenar:"
 msgid "Squads"
 msgstr "Squads"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1122
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1151
 #: lib/hll_conditional_actions_web/live/rule_live/index.ex:718
 #, elixir-autogen, elixir-format
 msgid "Start from scratch"
@@ -13069,14 +13067,14 @@ msgstr "Começou a simular"
 msgid "Starts in simulation"
 msgstr "Começa em simulação"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1872
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1902
 #: lib/hll_conditional_actions_web/live/rule_live/show.ex:1936
 #: lib/hll_conditional_actions_web/live/rule_live/simulate.ex:883
 #, elixir-autogen, elixir-format
 msgid "Step"
 msgstr "Degrau"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:812
+#: lib/hll_conditional_actions_web/components/bench_components.ex:816
 #, elixir-autogen, elixir-format
 msgid "Step %{number} of %{total}"
 msgstr "Degrau %{number} de %{total}"
@@ -13234,7 +13232,7 @@ msgstr "Testar de novo"
 msgid "Test saved. Run it again from the list on the left."
 msgstr "Teste salvo. Rode de novo pela lista à esquerda."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:604
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:605
 #, elixir-autogen, elixir-format
 msgid "Test sent to the channel."
 msgstr "Teste enviado para o canal."
@@ -13422,7 +13420,7 @@ msgstr "Agora eles veem o %{server}."
 msgid "They will all run."
 msgstr "Todas vão rodar."
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1061
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1075
 #, elixir-autogen, elixir-format
 msgid "This action has nothing to set."
 msgstr "Esta ação não tem nada a configurar."
@@ -13437,12 +13435,12 @@ msgstr "Esta mudança foi registrada antes de guardarmos versões inteiras; só 
 msgid "This kind of event has no message"
 msgstr "Este tipo de evento não tem mensagem"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1601
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1631
 #, elixir-autogen, elixir-format
 msgid "This text cannot go back to the visual view: %{reason}"
 msgstr "Este texto não volta para o visual: %{reason}"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1309
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1389
 #, elixir-autogen, elixir-format
 msgid "Thumbnail"
 msgstr "Miniatura"
@@ -13600,13 +13598,13 @@ msgid "Turn on every rule"
 msgstr "Ligar todas as regras"
 
 #: lib/hll_conditional_actions_web/components/rule_diff.ex:315
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1476
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2047
 #, elixir-autogen, elixir-format
 msgid "Turned off"
 msgstr "Desligada"
 
 #: lib/hll_conditional_actions_web/components/rule_diff.ex:314
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1475
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2046
 #, elixir-autogen, elixir-format
 msgid "Turned on"
 msgstr "Ativada"
@@ -13737,7 +13735,7 @@ msgstr "Expressão válida"
 msgid "Variables"
 msgstr "Variáveis"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:888
+#: lib/hll_conditional_actions_web/components/bench_components.ex:893
 #, elixir-autogen, elixir-format
 msgid "Variables you can use"
 msgstr "Variáveis que você pode usar"
@@ -13782,7 +13780,7 @@ msgstr "Espere alguns minutos antes de chamar um admin de novo."
 msgid "Wait between calls"
 msgstr "Espera entre chamados"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1961
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1991
 #, elixir-autogen, elixir-format
 msgid "Wait between firings"
 msgstr "Espera entre disparos"
@@ -14293,7 +14291,7 @@ msgstr[1] "em %{count} regras"
 msgid "all must hold"
 msgstr "todas valem"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1771
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1801
 #, elixir-autogen, elixir-format
 msgid "all of"
 msgstr "todos"
@@ -14308,7 +14306,7 @@ msgstr "já tem esta receita"
 msgid "already ran"
 msgstr "já rodou"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1644
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1674
 #, elixir-autogen, elixir-format
 msgid "always, no conditions"
 msgstr "sempre, sem condições"
@@ -14323,7 +14321,7 @@ msgstr "um admin"
 msgid "any condition is enough"
 msgstr "precisa de qualquer uma das condições"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1772
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1802
 #, elixir-autogen, elixir-format
 msgid "any of"
 msgstr "qualquer um"
@@ -14424,7 +14422,7 @@ msgstr "por tipo · pontuação somada"
 msgid "changed"
 msgstr "editado"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1829
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1859
 #, elixir-autogen, elixir-format
 msgid "clean"
 msgstr "limpo"
@@ -14470,7 +14468,7 @@ msgstr "combinação"
 msgid "condition %{number}"
 msgstr "condição %{number}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1734
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1764
 #, elixir-autogen, elixir-format
 msgid "condition in this group"
 msgstr "condição neste grupo"
@@ -14598,24 +14596,24 @@ msgstr "feito"
 msgid "draft pending"
 msgstr "rascunho pendente"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2230
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2260
 #, elixir-autogen, elixir-format
 msgid "draft with 1 unpublished edit"
 msgid_plural "draft with %{count} unpublished edits"
 msgstr[0] "rascunho com 1 edição não publicada"
 msgstr[1] "rascunho com %{count} edições não publicadas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1815
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1845
 #, elixir-autogen, elixir-format
 msgid "each offence climbs a step · the count resets after"
 msgstr "cada ofensa sobe um degrau · a contagem zera após"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2094
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2124
 #, elixir-autogen, elixir-format
 msgid "edit"
 msgstr "editar"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1623
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1703
 #, elixir-autogen, elixir-format
 msgid "edited message"
 msgstr "editada"
@@ -14649,13 +14647,13 @@ msgstr[1] "avaliações"
 msgid "event no longer kept: showing what the run recorded"
 msgstr "evento não guardado: mostrando o que a execução registrou"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1323
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1352
 #, elixir-autogen, elixir-format
 msgid "every"
 msgstr "a cada"
 
 #: lib/hll_conditional_actions_web/components/rule_diff.ex:433
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2383
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2413
 #, elixir-autogen, elixir-format
 msgid "every %{game} server"
 msgstr "todos os servidores %{game}"
@@ -14730,7 +14728,7 @@ msgstr "esperava um valor, veio “%{text}”"
 msgid "expected and before “%{text}”"
 msgstr "faltou and antes de “%{text}”"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1142
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1222
 #, elixir-autogen, elixir-format
 msgid "failing: %{error}"
 msgstr "falhando: %{error}"
@@ -14810,12 +14808,12 @@ msgid_plural "from %{count} different players"
 msgstr[0] "de 1 jogador"
 msgstr[1] "de %{count} jogadores diferentes"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2220
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2250
 #, elixir-autogen, elixir-format
 msgid "from the recipe %{name}"
 msgstr "da receita %{name}"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:926
+#: lib/hll_conditional_actions_web/components/bench_components.ex:931
 #, elixir-autogen, elixir-format
 msgid "goes out marked as a test"
 msgstr "vai marcado como teste"
@@ -14825,17 +14823,17 @@ msgstr "vai marcado como teste"
 msgid "group %{group}"
 msgstr "grupo %{group}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1712
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1742
 #, elixir-autogen, elixir-format
 msgid "group did not match"
 msgstr "grupo não bateu"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1712
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1742
 #, elixir-autogen, elixir-format
 msgid "group matched"
 msgstr "grupo bateu"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1352
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1381
 #, elixir-autogen, elixir-format
 msgid "happened"
 msgstr "aconteceu"
@@ -15097,7 +15095,7 @@ msgstr "precisa de atenção"
 msgid "never seen on a server"
 msgstr "nunca visto num servidor"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1144
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1224
 #, elixir-autogen, elixir-format
 msgid "never used yet"
 msgstr "ainda não usado"
@@ -15107,19 +15105,19 @@ msgstr "ainda não usado"
 msgid "never: %{who}"
 msgstr "nunca: %{who}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1936
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1966
 #, elixir-autogen, elixir-format
 msgid "never: 1 player"
 msgid_plural "never: %{count} players"
 msgstr[0] "nunca: 1 jogador"
 msgstr[1] "nunca: %{count} jogadores"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1920
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1950
 #, elixir-autogen, elixir-format
 msgid "never: VIP"
 msgstr "nunca: VIP"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1928
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1958
 #, elixir-autogen, elixir-format
 msgid "never: flag “%{flag}”"
 msgstr "nunca: flag “%{flag}”"
@@ -15207,7 +15205,7 @@ msgstr "nenhum servidor respondendo"
 msgid "no stream"
 msgstr "sem transmissão"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1606
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1686
 #, elixir-autogen, elixir-format
 msgid "no webhook"
 msgstr "sem webhook"
@@ -15217,7 +15215,7 @@ msgstr "sem webhook"
 msgid "none applies"
 msgstr "nenhuma se aplica"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1774
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1804
 #, elixir-autogen, elixir-format
 msgid "none of"
 msgstr "nenhum"
@@ -15248,7 +15246,7 @@ msgstr "nenhum ainda"
 msgid "not all conditions may hold"
 msgstr "nem todas as condições podem valer"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1773
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1803
 #, elixir-autogen, elixir-format
 msgid "not all of"
 msgstr "nem todos"
@@ -15346,7 +15344,7 @@ msgstr "de %{count} módulos"
 msgid "of %{total}"
 msgstr "de %{total}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1783
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1813
 #, elixir-autogen, elixir-format
 msgid "of these hold"
 msgstr "estas valem"
@@ -15547,12 +15545,12 @@ msgstr "prefixo da resposta do admin"
 msgid "priority"
 msgstr "prioridade"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2091
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:2121
 #, elixir-autogen, elixir-format
 msgid "priority %{count}"
 msgstr "prioridade %{count}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1948
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1978
 #, elixir-autogen, elixir-format
 msgid "protection"
 msgstr "proteção"
@@ -15624,7 +15622,7 @@ msgid_plural "rules selected"
 msgstr[0] "regra selecionada"
 msgstr[1] "regras selecionadas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1834
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1864
 #, elixir-autogen, elixir-format
 msgid "run every action instead"
 msgstr "rodar todas de uma vez"
@@ -15640,7 +15638,7 @@ msgstr "degrau %{number}"
 msgid "runs in 7 days"
 msgstr "disparos em 7 dias"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1837
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1867
 #, elixir-autogen, elixir-format
 msgid "runs these actions, in order"
 msgstr "roda estas ações, em ordem"
@@ -15680,7 +15678,7 @@ msgstr "diga que evento ela escuta: event.type eq \"…\""
 msgid "scope"
 msgstr "escopo"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1763
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1793
 #, elixir-autogen, elixir-format
 msgid "see as an expression"
 msgstr "ver como expressão"
@@ -15777,7 +15775,7 @@ msgstr "desativado"
 msgid "switched teams"
 msgstr "trocou de time"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1018
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1047
 #, elixir-autogen, elixir-format
 msgid "team kill number %{count}"
 msgstr "%{count}º abate de aliado"
@@ -15793,7 +15791,7 @@ msgid "team kills"
 msgstr "abates de aliados"
 
 #: lib/hll_conditional_actions/rules/bench.ex:645
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:922
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1083
 #: lib/hll_conditional_actions_web/live/vip_shop_live/payments_panel.ex:136
 #: lib/hll_conditional_actions_web/live/vip_shop_live/setup_guide.ex:495
 #, elixir-autogen, elixir-format
@@ -15916,7 +15914,7 @@ msgstr "não existe campo chamado %{name}"
 msgid "there is no operator called %{name}"
 msgstr "não existe operador chamado %{name}"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1640
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1670
 #, elixir-autogen, elixir-format
 msgid "these groups hold"
 msgstr "destes grupos valer"
@@ -15969,7 +15967,7 @@ msgstr "hoje, %{time}"
 msgid "trigger"
 msgstr "gatilho"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1847
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1877
 #, elixir-autogen, elixir-format
 msgid "turn into a ladder"
 msgstr "virar escada"
@@ -16002,7 +16000,7 @@ msgstr "sem dono"
 msgid "unread"
 msgstr "não lida"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1912
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1942
 #: lib/hll_conditional_actions_web/live/rule_live/show_tabs.ex:623
 #, elixir-autogen, elixir-format
 msgid "up to %{count} per player in 24 h"
@@ -16018,12 +16016,12 @@ msgstr "atualiza ao vivo"
 msgid "used %{count}×"
 msgstr "usada %{count}×"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1436
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1516
 #, elixir-autogen, elixir-format
 msgid "variable"
 msgstr "variável"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1134
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1214
 #, elixir-autogen, elixir-format
 msgid "verified"
 msgstr "verificado"
@@ -16038,7 +16036,7 @@ msgstr "versão %{number}"
 msgid "vs"
 msgstr "vs"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1903
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1933
 #, elixir-autogen, elixir-format
 msgid "wait %{gap}"
 msgstr "espera %{gap}"
@@ -16125,7 +16123,7 @@ msgstr "com %{name}"
 msgid "with leader"
 msgstr "com líder"
 
-#: lib/hll_conditional_actions_web/components/bench_components.ex:1598
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1678
 #, elixir-autogen, elixir-format
 msgid "with the latest real event"
 msgstr "com o último evento real"
@@ -17918,6 +17916,7 @@ msgstr "Criar chave de API com acesso de gravação"
 msgid "Create an account with email"
 msgstr "Criar conta com e-mail"
 
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1269
 #: lib/hll_conditional_actions_web/live/vip_shop_live/overview.ex:52
 #, elixir-autogen, elixir-format
 msgid "Create one"
@@ -18022,7 +18021,7 @@ msgstr "Padrão para pacotes novos. Cada pacote mantém a moeda em que foi criad
 msgid "Default text"
 msgstr "Texto padrão"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:840
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1309
 #: lib/hll_conditional_actions_web/live/role_live/index.ex:479
 #, elixir-autogen, elixir-format
 msgid "Delete"
@@ -18487,6 +18486,10 @@ msgstr "Primeiro, uma senha só sua."
 msgid "Fixed amount"
 msgstr "Valor fixo"
 
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1578
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1581
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1592
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1595
 #: lib/hll_conditional_actions_web/live/shop_live/account.ex:686
 #: lib/hll_conditional_actions_web/live/shop_live/checkout.ex:729
 #: lib/hll_conditional_actions_web/live/shop_live/order.ex:590
@@ -22912,6 +22915,7 @@ msgstr "próxima às"
 msgid "next attempt in %{seconds} s"
 msgstr "próxima tentativa em %{seconds} s"
 
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:85
 #: lib/hll_conditional_actions_web/shop_format.ex:142
 #, elixir-autogen, elixir-format
 msgid "night"
@@ -23753,7 +23757,7 @@ msgstr "Leitor"
 msgid "Your e-mail and a password are enough. You pick your player right after."
 msgstr "Seu e-mail e uma senha bastam. Você escolhe seu jogador logo depois."
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1779
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1809
 #, elixir-autogen, elixir-format
 msgid "at least one"
 msgstr "qualquer uma"
@@ -23772,22 +23776,22 @@ msgid_plural "closes in %{count} hours"
 msgstr[0] "fecha em 1 hora"
 msgstr[1] "fecha em %{count} horas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1778
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1808
 #, elixir-autogen, elixir-format
 msgid "every one"
 msgstr "todas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1334
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1363
 #, elixir-autogen, elixir-format
 msgid "in"
 msgstr "em"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1780
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1810
 #, elixir-autogen, elixir-format
 msgid "not every one"
 msgstr "nem todas"
 
-#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1781
+#: lib/hll_conditional_actions_web/live/rule_live/form.ex:1811
 #, elixir-autogen, elixir-format
 msgid "not one"
 msgstr "nenhuma"
@@ -24123,7 +24127,7 @@ msgid "Groups are never split."
 msgstr "Grupos nunca são separados."
 
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:319
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:694
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:130
 #, elixir-autogen, elixir-format
 msgid "Install it from a server's Modules page."
 msgstr "Instale pela página de Módulos de um servidor."
@@ -24222,7 +24226,6 @@ msgid "Refresh"
 msgstr "Atualizar"
 
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:399
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1113
 #, elixir-autogen, elixir-format
 msgid "Right now"
 msgstr "Agora"
@@ -24332,6 +24335,8 @@ msgid "Acts on"
 msgstr "Age em"
 
 #: lib/hll_conditional_actions_web/live/balance_live/index.ex:1276
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1584
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1598
 #, elixir-autogen, elixir-format
 msgid "Both"
 msgstr "As duas"
@@ -24898,11 +24903,6 @@ msgstr "Parâmetros do simulador salvos para %{server}."
 msgid "The simulator opens on these settings for %{server}. The decision is not changed."
 msgstr "O simulador abre com estes parâmetros para %{server}. A decisão não muda."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1434
-#, elixir-autogen, elixir-format
-msgid "%{active} area(s) on, on %{layer}. %{players} players with a position; %{inside} in a forbidden area now."
-msgstr "%{active} área(s) ligada(s), em %{layer}. %{players} jogadores com posição; %{inside} em área proibida agora."
-
 #: lib/hll_conditional_actions_web/live/marketplace_live.ex:614
 #, elixir-autogen, elixir-format
 msgid "%{count} map area"
@@ -24910,108 +24910,53 @@ msgid_plural "%{count} map areas"
 msgstr[0] "%{count} área do mapa"
 msgstr[1] "%{count} áreas do mapa"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1296
-#, elixir-autogen, elixir-format
-msgid "Allies only"
-msgstr "Só Aliados"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1445
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:228
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1333
 #, elixir-autogen, elixir-format
 msgid "Always on"
 msgstr "Sempre ligada"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:751
-#, elixir-autogen, elixir-format
-msgid "Areas"
-msgstr "Áreas"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:688
-#, elixir-autogen, elixir-format
-msgid "Areas of the map players must keep out of"
-msgstr "Áreas do mapa onde os jogadores não podem ficar"
 
 #: lib/hll_conditional_actions_web/labels.ex:1136
 #, elixir-autogen, elixir-format
 msgid "Areas of the map players must keep out of, such as the enemy's last sector: warns, then kills those who stay. Always on, or only while a rule keeps it on. Starts in test mode."
 msgstr "Áreas do mapa onde os jogadores não podem ficar, como o último setor do inimigo: avisa e depois mata quem continua lá. Sempre ligada ou só enquanto uma regra a mantém ligada. Começa em modo de teste."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1297
-#, elixir-autogen, elixir-format
-msgid "Axis only"
-msgstr "Só Eixo"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1295
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:71
 #, elixir-autogen, elixir-format
 msgid "Both sides"
 msgstr "Os dois lados"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1269
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1721
 #, elixir-autogen, elixir-format
 msgid "Boundary (JSON)"
 msgstr "Limites (JSON)"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1059
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1424
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1479
 #, elixir-autogen, elixir-format
 msgid "Could not read the server: %{error}"
 msgstr "Não foi possível ler o servidor: %{error}"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:839
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1306
 #, elixir-autogen, elixir-format
 msgid "Delete this area? Its events stay."
 msgstr "Excluir esta área? Os eventos dela continuam."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:900
-#, elixir-autogen, elixir-format
-msgid "Detail"
-msgstr "Detalhe"
 
 #: lib/hll_conditional_actions_web/labels.ex:803
 #, elixir-autogen, elixir-format
 msgid "Duration (minutes)"
 msgstr "Duração (minutos)"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1156
-#, elixir-autogen, elixir-format
-msgid "Edit area"
-msgstr "Editar área"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1470
-#, elixir-autogen, elixir-format
-msgid "Entered"
-msgstr "Entrou"
-
 #: lib/hll_conditional_actions_web/live/marketplace_live.ex:526
 #, elixir-autogen, elixir-format
 msgid "Forbidden areas of the map, such as the last sector while seeding, with warnings and kills. Test mode first."
 msgstr "Áreas proibidas do mapa, como o último setor durante o seed, com avisos e mortes. Primeiro em modo de teste."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1218
-#, elixir-autogen, elixir-format
-msgid "Grid cells"
-msgstr "Quadrantes"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1168
-#, elixir-autogen, elixir-format
-msgid "Key"
-msgstr "Chave"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1347
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1883
 #, elixir-autogen, elixir-format
 msgid "Kick after this many kills (empty: never)"
 msgstr "Expulsar depois de tantas mortes (vazio: nunca)"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1472
-#, elixir-autogen, elixir-format
-msgid "Killed"
-msgstr "Morto"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1125
-#, elixir-autogen, elixir-format
-msgid "Live: warnings and kills reach the game"
-msgstr "Valendo: avisos e mortes chegam ao jogo"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:175
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:180
 #, elixir-autogen, elixir-format
 msgid "Map area deleted."
 msgstr "Área do mapa excluída."
@@ -25021,7 +24966,7 @@ msgstr "Área do mapa excluída."
 msgid "Map area key"
 msgstr "Chave da área do mapa"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:153
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:157
 #, elixir-autogen, elixir-format
 msgid "Map area saved."
 msgstr "Área do mapa salva."
@@ -25029,143 +24974,74 @@ msgstr "Área do mapa salva."
 #: lib/hll_conditional_actions_web/components/layouts.ex:1073
 #: lib/hll_conditional_actions_web/labels.ex:767
 #: lib/hll_conditional_actions_web/labels.ex:1098
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:47
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:44
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:59
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:79
 #, elixir-autogen, elixir-format
 msgid "Map areas"
 msgstr "Áreas do mapa"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1368
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1903
 #, elixir-autogen, elixir-format
 msgid "Never applies to"
 msgstr "Nunca vale para"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:759
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1156
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:955
 #, elixir-autogen, elixir-format
 msgid "New area"
 msgstr "Nova área"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1421
-#, elixir-autogen, elixir-format
-msgid "No area is on: positions are not being read."
-msgstr "Nenhuma área ligada: as posições não estão sendo lidas."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:764
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1025
 #, elixir-autogen, elixir-format
 msgid "No area yet. A common first one: the enemy's last sector, turned on by a rule while the server is seeding."
 msgstr "Nenhuma área ainda. Uma primeira comum: o último setor do inimigo, ligada por uma regra enquanto o servidor está em seed."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:693
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:129
 #, elixir-autogen, elixir-format
 msgid "No server runs the map areas"
 msgstr "Nenhum servidor usa as áreas do mapa"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1418
-#, elixir-autogen, elixir-format
-msgid "Not running: the server is off or the engine is disabled on this node."
-msgstr "Parado: o servidor está desligado ou o motor está desativado neste nó."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:905
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1059
 #, elixir-autogen, elixir-format
 msgid "Nothing yet."
 msgstr "Nada ainda."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1450
-#, elixir-autogen, elixir-format
-msgid "On by a rule until %{time} UTC"
-msgstr "Ligada por uma regra até %{time} UTC"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1223
-#, elixir-autogen, elixir-format
-msgid "Only on these maps (none selected: all)"
-msgstr "Só nestes mapas (nenhum marcado: todos)"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1306
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1804
 #, elixir-autogen, elixir-format
 msgid "Only record"
 msgstr "Só registrar"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1285
-#, elixir-autogen, elixir-format
-msgid "Only while a rule keeps it on"
-msgstr "Só enquanto uma regra a mantém ligada"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1178
-#, elixir-autogen, elixir-format
-msgid "Players must"
-msgstr "Os jogadores devem"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1379
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1914
 #, elixir-autogen, elixir-format
 msgid "Players with these flags"
 msgstr "Jogadores com estas flags"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:739
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:992
 #, elixir-autogen, elixir-format
 msgid "Read positions every (seconds)"
 msgstr "Ler posições a cada (segundos)"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1339
-#, elixir-autogen, elixir-format
-msgid "Seconds between two kills (or warnings, when only warning)"
-msgstr "Segundos entre duas mortes (ou avisos, quando só avisa)"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1355
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1891
 #, elixir-autogen, elixir-format
 msgid "Seconds out of the area that clear the record"
 msgstr "Segundos fora da área que zeram o histórico"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1323
-#, elixir-autogen, elixir-format
-msgid "Seconds to leave before the kill"
-msgstr "Segundos para sair antes da morte"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1200
-#, elixir-autogen, elixir-format
-msgid "Sectors, counted from each side's own (1 = its own, 5 = the enemy's last)"
-msgstr "Setores, contados a partir de cada lado (1 = o próprio, 5 = o último do inimigo)"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1420
-#, elixir-autogen, elixir-format
-msgid "Starting."
-msgstr "Iniciando."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1219
-#, elixir-autogen, elixir-format
-msgid "Such as E5 or E5.7 (numpad), separated by commas."
-msgstr "Como E5 ou E5.7 (teclado numérico), separados por vírgula."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1119
-#, elixir-autogen, elixir-format
-msgid "Test mode: nothing reaches the game"
-msgstr "Modo de teste: nada chega ao jogo"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:731
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:984
 #, elixir-autogen, elixir-format
 msgid "Test mode: only record what would happen"
 msgstr "Modo de teste: só registrar o que aconteceria"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:885
-#, elixir-autogen, elixir-format
-msgid "The latest %{count} events, live. In test mode they are marked \"test\": nothing reached the game."
-msgstr "Os últimos %{count} eventos, ao vivo. Em modo de teste eles aparecem como \"teste\": nada chegou ao jogo."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1428
-#, elixir-autogen, elixir-format
-msgid "The map %{layer} has no geometry: the areas cannot apply on it."
-msgstr "O mapa %{layer} não tem geometria: as áreas não valem nele."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1134
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1004
 #, elixir-autogen, elixir-format
 msgid "The server's CRCON key lacks what the areas need: %{permissions}."
 msgstr "A chave do CRCON deste servidor não tem o que as áreas precisam: %{permissions}."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1385
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1920
 #, elixir-autogen, elixir-format
 msgid "These player ids"
 msgstr "Estes IDs de jogador"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1363
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1899
 #, elixir-autogen, elixir-format
 msgid "Tolerance at the edges (cm)"
 msgstr "Tolerância nas bordas (cm)"
@@ -25180,70 +25056,38 @@ msgstr "Desligar uma área do mapa"
 msgid "Turn a map area on"
 msgstr "Ligar uma área do mapa"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:805
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1283
 #, elixir-autogen, elixir-format
 msgid "Turn on for 30 min"
 msgstr "Ligar por 30 min"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1453
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:239
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1345
 #, elixir-autogen, elixir-format
 msgid "Waits for a rule"
 msgstr "Aguarda uma regra"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1307
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1805
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1813
 #, elixir-autogen, elixir-format
 msgid "Warn"
 msgstr "Avisar"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1308
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1806
 #, elixir-autogen, elixir-format
 msgid "Warn, then kill"
 msgstr "Avisar e depois matar"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1471
-#, elixir-autogen, elixir-format
-msgid "Warned"
-msgstr "Avisado"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1314
-#, elixir-autogen, elixir-format
-msgid "Warning"
-msgstr "Aviso"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1331
-#, elixir-autogen, elixir-format
-msgid "Warnings within that time"
-msgstr "Avisos dentro desse tempo"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:897
-#, elixir-autogen, elixir-format
-msgid "What"
-msgstr "O quê"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:883
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1048
 #, elixir-autogen, elixir-format
 msgid "What happened"
 msgstr "O que aconteceu"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1304
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1798
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1801
 #, elixir-autogen, elixir-format
 msgid "What happens"
 msgstr "O que acontece"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1169
-#, elixir-autogen, elixir-format
-msgid "What rules call it by, such as lastcap."
-msgstr "Como as regras a chamam, por exemplo lastcap."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1283
-#, elixir-autogen, elixir-format
-msgid "When it is on"
-msgstr "Quando fica ligada"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:899
-#, elixir-autogen, elixir-format
-msgid "Where"
-msgstr "Onde"
 
 #: lib/hll_conditional_actions_web/components/briefing_components.ex:546
 #, elixir-autogen, elixir-format
@@ -25255,202 +25099,666 @@ msgstr "Teria desligado uma área do mapa"
 msgid "Would have turned a map area on"
 msgstr "Teria ligado uma área do mapa"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1466
-#, elixir-autogen, elixir-format
-msgid "allies"
-msgstr "aliados"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1467
-#, elixir-autogen, elixir-format
-msgid "axis"
-msgstr "eixo"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1468
-#, elixir-autogen, elixir-format
-msgid "both sides"
-msgstr "os dois lados"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1180
-#, elixir-autogen, elixir-format
-msgid "keep out of the area"
-msgstr "ficar fora da área"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1461
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:54
 #, elixir-autogen, elixir-format
 msgid "kills at once"
 msgstr "mata na hora"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1456
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:49
 #, elixir-autogen, elixir-format
 msgid "only records"
 msgstr "só registra"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1181
-#, elixir-autogen, elixir-format
-msgid "stay inside the area"
-msgstr "ficar dentro da área"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1459
-#, elixir-autogen, elixir-format
-msgid "warns every %{seconds}s"
-msgstr "avisa a cada %{seconds}s"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1464
-#, elixir-autogen, elixir-format
-msgid "warns, kills after %{seconds}s"
-msgstr "avisa, mata depois de %{seconds}s"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1315
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1846
 #, elixir-autogen, elixir-format
 msgid "{area}, {seconds} and {cell} are filled in."
 msgstr "{area}, {seconds} e {cell} são preenchidos."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:111
-#, elixir-autogen, elixir-format
-msgid "{area}: forbidden area. Leave within {seconds} seconds or you will be killed."
-msgstr "{area}: área proibida. Saia em {seconds} segundos ou você será morto."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1067
-#, elixir-autogen, elixir-format
-msgid "%{players} players on the map; %{inside} in a forbidden area."
-msgstr "%{players} jogadores no mapa; %{inside} em área proibida."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1079
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1656
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1983
 #, elixir-autogen, elixir-format
 msgid "Cells"
 msgstr "Quadrantes"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1086
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1991
 #, elixir-autogen, elixir-format
 msgid "Click a cell to add it to the area or take it out."
 msgstr "Clique num quadrante para colocá-lo na área ou tirá-lo."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1090
-#, elixir-autogen, elixir-format
-msgid "Click a sector to add it or take it out, counted for the side picked above."
-msgstr "Clique num setor para colocá-lo ou tirá-lo, contado para o lado escolhido acima."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1087
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1993
 #, elixir-autogen, elixir-format
 msgid "Click to add or take out one ninth of a cell."
 msgstr "Clique para colocar ou tirar um nono de quadrante."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1093
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2008
 #, elixir-autogen, elixir-format
 msgid "Drag to draw a rectangle. Click inside one to remove it."
 msgstr "Arraste para desenhar um retângulo. Clique dentro de um para removê-lo."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:994
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:878
 #, elixir-autogen, elixir-format
 msgid "Drawing tool"
 msgstr "Ferramenta de desenho"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1236
-#, elixir-autogen, elixir-format
-msgid "Drawn rectangles"
-msgstr "Retângulos desenhados"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:961
-#, elixir-autogen, elixir-format
-msgid "Hide players"
-msgstr "Ocultar jogadores"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1042
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1448
 #, elixir-autogen, elixir-format
 msgid "In a forbidden area"
 msgstr "Em área proibida"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1030
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1427
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1574
 #, elixir-autogen, elixir-format
 msgid "Keep out"
 msgstr "Proibido entrar"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:971
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1357
 #, elixir-autogen, elixir-format
 msgid "Map and mode"
 msgstr "Mapa e modo"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/map_canvas.ex:51
+#: lib/hll_conditional_actions_web/live/geofence_live/map_canvas.ex:67
 #, elixir-autogen, elixir-format
 msgid "Map of %{map}"
 msgstr "Mapa de %{map}"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1080
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1984
 #, elixir-autogen, elixir-format
 msgid "Ninths of a cell"
 msgstr "Nonos de quadrante"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1050
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1112
 #, elixir-autogen, elixir-format
 msgid "No area is on right now."
 msgstr "Nenhuma área ligada agora."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1056
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1476
 #, elixir-autogen, elixir-format
 msgid "Reading the players..."
 msgstr "Lendo os jogadores..."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1082
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1986
 #, elixir-autogen, elixir-format
 msgid "Rectangle"
 msgstr "Retângulo"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1248
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1638
 #, elixir-autogen, elixir-format
 msgid "Remove rectangle"
 msgstr "Remover retângulo"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1081
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1985
 #, elixir-autogen, elixir-format
 msgid "Sectors"
 msgstr "Setores"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:980
-#, elixir-autogen, elixir-format
-msgid "Sectors counted for"
-msgstr "Setores contados para"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:961
-#, elixir-autogen, elixir-format
-msgid "Show players live"
-msgstr "Mostrar jogadores ao vivo"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1064
-#, elixir-autogen, elixir-format
-msgid "Show that map"
-msgstr "Mostrar esse mapa"
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1033
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1432
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1574
 #, elixir-autogen, elixir-format
 msgid "Stay inside"
 msgstr "Ficar dentro"
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:675
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:839
 #, elixir-autogen, elixir-format
 msgid "The area cannot be drawn on this map."
 msgstr "A área não pode ser desenhada neste mapa."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:670
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:834
 #, elixir-autogen, elixir-format
 msgid "The area does not apply on this map or mode."
 msgstr "A área não vale neste mapa ou modo."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:673
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:837
 #, elixir-autogen, elixir-format
 msgid "The area uses a sector this map does not have."
 msgstr "A área usa um setor que este mapa não tem."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1016
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:904
 #, elixir-autogen, elixir-format
 msgid "The map shows the JSON; edit it on the right."
 msgstr "O mapa mostra o JSON; edite-o ao lado."
 
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1062
-#, elixir-autogen, elixir-format
-msgid "The players are on %{layer}."
-msgstr "Os jogadores estão em %{layer}."
-
-#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1259
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1712
 #, elixir-autogen, elixir-format
 msgid "for several zones."
 msgstr "para várias zonas."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:97
+#, elixir-autogen, elixir-format
+msgid "%{area} copied to %{server}."
+msgstr "%{area} copiada para %{server}."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1020
+#, elixir-autogen, elixir-format
+msgid "%{count} area"
+msgid_plural "%{count} areas"
+msgstr[0] "%{count} área"
+msgstr[1] "%{count} áreas"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:143
+#, elixir-autogen, elixir-format
+msgid "%{count} area on"
+msgid_plural "%{count} areas on"
+msgstr[0] "%{count} área ligada"
+msgstr[1] "%{count} áreas ligadas"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:113
+#, elixir-autogen, elixir-format
+msgid "%{count} drawn rectangle"
+msgid_plural "%{count} drawn rectangles"
+msgstr[0] "%{count} retângulo desenhado"
+msgstr[1] "%{count} retângulos desenhados"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:96
+#, elixir-autogen, elixir-format
+msgid "%{count} map"
+msgid_plural "%{count} maps"
+msgstr[0] "%{count} mapa"
+msgstr[1] "%{count} mapas"
+
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1103
+#, elixir-autogen, elixir-format
+msgid "%{key} (not found)"
+msgstr "%{key} (não encontrada)"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1932
+#, elixir-autogen, elixir-format
+msgid "%{server} is in test mode: warnings and kills only go to the log."
+msgstr "%{server} está em modo de teste: avisos e mortes só vão para o registro."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:24
+#, elixir-autogen, elixir-format
+msgid "%{who} must keep out of %{what}"
+msgstr "%{who}: proibido entrar em %{what}"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:23
+#, elixir-autogen, elixir-format
+msgid "%{who} must stay inside %{what}"
+msgstr "%{who}: obrigatório ficar em %{what}"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:27
+#, elixir-autogen, elixir-format
+msgid "%{who}: %{count} zone"
+msgid_plural "%{who}: %{count} zones"
+msgstr[0] "%{who}: %{count} zona"
+msgstr[1] "%{who}: %{count} zonas"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:205
+#, elixir-autogen, elixir-format
+msgid "+ Copy here"
+msgstr "+ Copiar para cá"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1791
+#, elixir-autogen, elixir-format
+msgid "+ Create a rule that turns it on"
+msgstr "+ Criar uma regra que a ligue"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1681
+#, elixir-autogen, elixir-format
+msgid "All maps"
+msgstr "Todos os mapas"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1017
+#, elixir-autogen, elixir-format
+msgid "Areas of this server"
+msgstr "Áreas deste servidor"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:856
+#, elixir-autogen, elixir-format
+msgid "Back to the map areas"
+msgstr "Voltar para as áreas do mapa"
+
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1113
+#, elixir-autogen, elixir-format
+msgid "Choose an area"
+msgstr "Escolha uma área"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2003
+#, elixir-autogen, elixir-format
+msgid "Click a sector to add it or take it out. Each side counts from its own home: a click picks the Allies' number."
+msgstr "Clique num setor para incluí-lo ou tirá-lo. Cada lado conta a partir da própria base: o clique usa o número dos Aliados."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1996
+#, elixir-autogen, elixir-format
+msgid "Click a sector to add it or take it out. Sectors count from the Allies' home."
+msgstr "Clique num setor para incluí-lo ou tirá-lo. Os setores contam a partir da base dos Aliados."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1999
+#, elixir-autogen, elixir-format
+msgid "Click a sector to add it or take it out. Sectors count from the Axis' home."
+msgstr "Clique num setor para incluí-lo ou tirá-lo. Os setores contam a partir da base do Eixo."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1657
+#, elixir-autogen, elixir-format
+msgid "Clicked on the map, or typed: E5, or E5.7 for a ninth (numpad)."
+msgstr "Clicados no mapa ou digitados: E5, ou E5.7 para um nono (teclado numérico)."
+
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1137
+#, elixir-autogen, elixir-format
+msgid "Copy it there"
+msgstr "Copiar para lá"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:102
+#, elixir-autogen, elixir-format
+msgid "Could not copy the area there."
+msgstr "Não foi possível copiar a área para lá."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1414
+#, elixir-autogen, elixir-format
+msgid "Could not read the server's map; pick the one to show."
+msgstr "Não foi possível ler o mapa do servidor; escolha qual mostrar."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:123
+#, elixir-autogen, elixir-format
+msgid "Each server keeps its own areas; rules turn them on by their name in rules"
+msgstr "Cada servidor tem as próprias áreas; as regras as ligam pelo nome nas regras"
+
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1122
+#, elixir-autogen, elixir-format
+msgid "Exists on the server this rule runs on."
+msgid_plural "Exists on all %{count} servers this rule runs on."
+msgstr[0] "Existe no servidor desta regra."
+msgstr[1] "Existe nos %{count} servidores desta regra."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1471
+#, elixir-autogen, elixir-format
+msgid "In a forbidden area now"
+msgstr "Em área proibida agora"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:90
+#, elixir-autogen, elixir-format
+msgid "Leave {area}: you have {seconds} s."
+msgstr "Saia de {area}: você tem {seconds} s."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:161
+#, elixir-autogen, elixir-format
+msgid "Live · punishes for real"
+msgstr "Valendo · pune de verdade"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1152
+#, elixir-autogen, elixir-format
+msgid "Live · warnings and kills reach the game"
+msgstr "Valendo · avisos e mortes chegam ao jogo"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1050
+#, elixir-autogen, elixir-format
+msgid "Live. In test mode, what would have reached the game is marked \"test\"."
+msgstr "Ao vivo. No modo de teste, o que chegaria ao jogo aparece como \"teste\"."
+
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1111
+#, elixir-autogen, elixir-format
+msgid "Map area"
+msgstr "Área do mapa"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:854
+#, elixir-autogen, elixir-format
+msgid "Map areas · %{server}"
+msgstr "Áreas do mapa · %{server}"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1677
+#, elixir-autogen, elixir-format
+msgid "Maps"
+msgstr "Mapas"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1606
+#, elixir-autogen, elixir-format
+msgid "Marked on the map"
+msgstr "Marcado no mapa"
+
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1133
+#, elixir-autogen, elixir-format
+msgid "Missing on %{servers}: there this action does nothing."
+msgstr "Não existe em %{servers}: lá esta ação não faz nada."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1183
+#, elixir-autogen, elixir-format
+msgid "Module settings"
+msgstr "Configurações do módulo"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1560
+#, elixir-autogen, elixir-format
+msgid "Name in rules"
+msgstr "Nome nas regras"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:100
+#, elixir-autogen, elixir-format
+msgid "New map area"
+msgstr "Nova área do mapa"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:168
+#, elixir-autogen, elixir-format
+msgid "No area on any server yet. Open a server above to make the first."
+msgstr "Nenhuma área em nenhum servidor ainda. Abra um servidor acima para criar a primeira."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1782
+#, elixir-autogen, elixir-format
+msgid "No rule of this server turns this area on yet."
+msgstr "Nenhuma regra deste servidor liga esta área ainda."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:236
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1341
+#, elixir-autogen, elixir-format
+msgid "No rule turns it on"
+msgstr "Nenhuma regra a liga"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1487
+#, elixir-autogen, elixir-format
+msgid "Nobody, among %{count} player on the map."
+msgid_plural "Nobody, among %{count} players on the map."
+msgstr[0] "Ninguém, entre %{count} jogador no mapa."
+msgstr[1] "Ninguém, entre %{count} jogadores no mapa."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1330
+#, elixir-autogen, elixir-format
+msgid "Not on this map"
+msgstr "Fora deste mapa"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1156
+#, elixir-autogen, elixir-format
+msgid "Now on %{server}:"
+msgstr "Agora em %{server}:"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1336
+#, elixir-autogen, elixir-format
+msgid "On until"
+msgstr "Ligada até"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:233
+#, elixir-autogen, elixir-format
+msgid "On until %{time} UTC"
+msgstr "Ligada até %{time} UTC"
+
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1143
+#, elixir-autogen, elixir-format
+msgid "Open map areas"
+msgstr "Abrir áreas do mapa"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:951
+#, elixir-autogen, elixir-format
+msgid "Parts of the map a side must keep out of, or stay inside"
+msgstr "Partes do mapa onde um lado não pode entrar, ou de onde não pode sair"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1106
+#, elixir-autogen, elixir-format
+msgid "Players live"
+msgstr "Jogadores ao vivo"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1513
+#, elixir-autogen, elixir-format
+msgid "Read from CRCON every %{seconds} s while this page is open. Players on the spawn screen do not count."
+msgstr "Lido do CRCON a cada %{seconds} s enquanto esta página está aberta. Jogadores na tela de spawn não contam."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1363
+#, elixir-autogen, elixir-format
+msgid "Reading the current map..."
+msgstr "Lendo o mapa atual..."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1407
+#, elixir-autogen, elixir-format
+msgid "Reading the map the server is on..."
+msgstr "Lendo o mapa em que o servidor está..."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1159
+#, elixir-autogen, elixir-format
+msgid "Reading what %{server} is playing..."
+msgstr "Lendo o que %{server} está jogando..."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1623
+#, elixir-autogen, elixir-format
+msgid "Remove sector %{n}"
+msgstr "Remover setor %{n}"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:861
+#, elixir-autogen, elixir-format
+msgid "Save area"
+msgstr "Salvar área"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1785
+#, elixir-autogen, elixir-format
+msgid "Save the area, then make a rule turn it on by its name in rules."
+msgstr "Salve a área e depois faça uma regra ligá-la pelo nome nas regras."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1875
+#, elixir-autogen, elixir-format
+msgid "Seconds between two kills"
+msgstr "Segundos entre duas mortes"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1838
+#, elixir-autogen, elixir-format
+msgid "Seconds between warnings"
+msgstr "Segundos entre avisos"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1825
+#, elixir-autogen, elixir-format
+msgid "Seconds to leave"
+msgstr "Segundos para sair"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2011
+#, elixir-autogen, elixir-format
+msgid "Sector %{n}"
+msgstr "Setor %{n}"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2010
+#, elixir-autogen, elixir-format
+msgid "Sector %{n} of each side"
+msgstr "Setor %{n} de cada lado"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1439
+#, elixir-autogen, elixir-format
+msgid "Sector, counted by the Allies and the Axis"
+msgstr "Setor, contado pelos Aliados e pelo Eixo"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1376
+#, elixir-autogen, elixir-format
+msgid "Show %{layer}, the map now"
+msgstr "Mostrar %{layer}, o mapa atual"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:154
+#, elixir-autogen, elixir-format
+msgid "Test mode"
+msgstr "Modo de teste"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1149
+#, elixir-autogen, elixir-format
+msgid "Test mode · nothing reaches the game"
+msgstr "Modo de teste · nada chega ao jogo"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:118
+#, elixir-autogen, elixir-format
+msgid "That map area is gone."
+msgstr "Essa área do mapa não existe mais."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:69
+#, elixir-autogen, elixir-format
+msgid "The Allies"
+msgstr "Aliados"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:70
+#, elixir-autogen, elixir-format
+msgid "The Axis"
+msgstr "Eixo"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1569
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1572
+#, elixir-autogen, elixir-format
+msgid "The area"
+msgstr "A área"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1483
+#, elixir-autogen, elixir-format
+msgid "The players show on the map the server is on."
+msgstr "Os jogadores aparecem no mapa em que o servidor está."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1417
+#, elixir-autogen, elixir-format
+msgid "The server is on a map without geometry; pick the one to show."
+msgstr "O servidor está num mapa sem geometria; escolha qual mostrar."
+
+#: lib/hll_conditional_actions_web/components/bench_components.ex:1141
+#, elixir-autogen, elixir-format
+msgid "The servers this rule runs on have no map area yet."
+msgstr "Os servidores desta regra ainda não têm áreas do mapa."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1860
+#, elixir-autogen, elixir-format
+msgid "Time between kills, kick, edge tolerance and who is exempt"
+msgstr "Tempo entre mortes, kick, tolerância nas bordas e quem fica de fora"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1474
+#, elixir-autogen, elixir-format
+msgid "Turn on the players to see who."
+msgstr "Ligue os jogadores para ver quem."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1253
+#, elixir-autogen, elixir-format
+msgid "Turned on by the rule"
+msgid_plural "Turned on by the rules"
+msgstr[0] "Ligada pela regra"
+msgstr[1] "Ligada pelas regras"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1263
+#, elixir-autogen, elixir-format
+msgid "Waits for a rule, but no rule of this server turns it on."
+msgstr "Aguarda uma regra, mas nenhuma regra deste servidor a liga."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1833
+#, elixir-autogen, elixir-format
+msgid "Warn every"
+msgstr "Avisar a cada"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1845
+#, elixir-autogen, elixir-format
+msgid "Warning the player sees"
+msgstr "Aviso que o jogador vê"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1818
+#, elixir-autogen, elixir-format
+msgid "Warnings"
+msgstr "Avisos"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1730
+#, elixir-autogen, elixir-format
+msgid "When it applies"
+msgstr "Quando vale"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1566
+#, elixir-autogen, elixir-format
+msgid "Where and who"
+msgstr "Onde e quem"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1765
+#, elixir-autogen, elixir-format
+msgid "While a rule keeps it on"
+msgstr "Enquanto uma regra a mantiver ligada"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1165
+#, elixir-autogen, elixir-format
+msgid "area on"
+msgid_plural "areas on"
+msgstr[0] "área ligada"
+msgstr[1] "áreas ligadas"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2041
+#, elixir-autogen, elixir-format
+msgid "entered"
+msgstr "entrou"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:41
+#, elixir-autogen, elixir-format
+msgid "every %{mode} map"
+msgstr "todo mapa %{mode}"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:40
+#, elixir-autogen, elixir-format
+msgid "every map"
+msgstr "todo mapa"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1175
+#, elixir-autogen, elixir-format
+msgid "in a forbidden area"
+msgstr "em área proibida"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/all.ex:207
+#, elixir-autogen, elixir-format
+msgid "missing"
+msgstr "não tem"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:117
+#, elixir-autogen, elixir-format
+msgid "nothing marked yet"
+msgstr "nada marcado ainda"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1611
+#, elixir-autogen, elixir-format
+msgid "nothing yet: use the tools on the map"
+msgstr "nada ainda: use as ferramentas do mapa"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1169
+#, elixir-autogen, elixir-format
+msgid "players read"
+msgstr "jogadores lidos"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2018
+#, elixir-autogen, elixir-format
+msgid "rectangle"
+msgstr "retângulo"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1840
+#, elixir-autogen, elixir-format
+msgid "s while they stay."
+msgstr "s enquanto ficar."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1827
+#, elixir-autogen, elixir-format
+msgid "s; if they stay, kill."
+msgstr "s; se ficar, matar."
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:122
+#, elixir-autogen, elixir-format
+msgid "sector %{list} of each side"
+msgid_plural "sectors %{list} of each side"
+msgstr[0] "setor %{list} de cada lado"
+msgstr[1] "setores %{list} de cada lado"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1367
+#, elixir-autogen, elixir-format
+msgid "the server's map now"
+msgstr "o mapa do servidor agora"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:128
+#, elixir-autogen, elixir-format
+msgid "their sector %{list}"
+msgid_plural "their sectors %{list}"
+msgstr[0] "setor %{list} do próprio lado"
+msgstr[1] "setores %{list} do próprio lado"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:1820
+#, elixir-autogen, elixir-format
+msgid "times within"
+msgstr "vezes em"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:52
+#, elixir-autogen, elixir-format
+msgid "warns every %{seconds} s"
+msgstr "avisa a cada %{seconds} s"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/text.ex:58
+#, elixir-autogen, elixir-format
+msgid "warns once, kills after %{seconds} s"
+msgid_plural "warns %{count} times, kills after %{seconds} s"
+msgstr[0] "avisa uma vez, mata após %{seconds} s"
+msgstr[1] "avisa %{count} vezes, mata após %{seconds} s"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2044
+#, elixir-autogen, elixir-format
+msgid "was kicked"
+msgstr "foi expulso"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2043
+#, elixir-autogen, elixir-format
+msgid "was killed"
+msgstr "foi morto"
+
+#: lib/hll_conditional_actions_web/live/geofence_live/index.ex:2042
+#, elixir-autogen, elixir-format
+msgid "was warned"
+msgstr "foi avisado"

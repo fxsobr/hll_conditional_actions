@@ -18,6 +18,38 @@ defmodule HllConditionalActionsWeb.RuleBuilderUxTest do
     %{conn: conn}
   end
 
+  test "a map area action picks the area by name and says where it is missing", %{conn: conn} do
+    eu = server_fixture(%{name: "EU #1"})
+    _br = server_fixture(%{name: "BR #2"})
+
+    {:ok, _fence} =
+      HllConditionalActions.Geofences.create_fence(eu.id, %{
+        "key" => "lastcap",
+        "name" => "Enemy last sector",
+        "boundary" => %{"id" => "lastcap", "zones" => [%{"id" => "z", "sectors" => [5]}]}
+      })
+
+    rule =
+      rule_fixture(%{
+        actions: [
+          %{
+            type: :activate_geofence,
+            parameters: %{"geofence" => "lastcap", "duration_minutes" => 30}
+          }
+        ]
+      })
+
+    {:ok, view, _html} = live(conn, ~p"/rules/#{rule.id}/edit")
+
+    assert has_element?(
+             view,
+             ~s(select#rule_actions_0_parameters_geofence option[selected][value="lastcap"]),
+             "Enemy last sector"
+           )
+
+    assert has_element?(view, "#rule_actions_0_parameters_geofence_coverage", "BR #2")
+  end
+
   test "the field picker is a searchable combobox with descriptions", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/rules/new")
 

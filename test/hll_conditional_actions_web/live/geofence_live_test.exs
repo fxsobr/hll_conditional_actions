@@ -9,17 +9,83 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
   setup %{conn: conn} do
     user = user_fixture()
     conn = conn |> init_test_session(%{}) |> Plug.Conn.put_session(:user_id, user.id)
+
+    # The page reads the server's map and players as it opens.
+    Req.Test.set_req_test_to_shared()
+
+    Req.Test.stub(HllConditionalActions.Crcon, fn conn ->
+      result =
+        case conn.request_path do
+          "/api/get_gamestate" ->
+            %{"current_map" => %{"id" => "kursk_warfare"}}
+
+          "/api/get_detailed_players" ->
+            %{
+              "players" => %{
+                "p1" => %{
+                  "player_id" => "p1",
+                  "name" => "Ana",
+                  "team" => "allies",
+                  "world_position" => %{"x" => 0.0, "y" => 80_000.0, "z" => 0.0}
+                },
+                "p2" => %{
+                  "player_id" => "p2",
+                  "name" => "Xu",
+                  "team" => "axis",
+                  "world_position" => %{"x" => 0.0, "y" => 80_000.0, "z" => 0.0}
+                }
+              }
+            }
+
+          _other ->
+            true
+        end
+
+      Req.Test.json(conn, %{"result" => result, "failed" => false, "error" => nil})
+    end)
+
     %{conn: conn}
   end
 
-  test "creates an area from the simple fields, in test mode", %{conn: conn} do
-    server = server_fixture(%{name: "EU #1"})
-    {:ok, view, html} = live(conn, ~p"/geofences")
+  defp lastcap(server, attrs \\ %{}) do
+    {:ok, fence} =
+      Geofences.create_fence(
+        server.id,
+        Map.merge(
+          %{
+            "key" => "lastcap",
+            "name" => "Lastcap",
+            "activation" => "always",
+            "boundary" => %{"id" => "lastcap", "zones" => [%{"id" => "z", "sectors" => [5]}]}
+          },
+          attrs
+        )
+      )
 
-    assert html =~ "EU #1" or has_element?(view, "#geofence-status")
+    fence
+  end
+
+  test "with one server, the areas page is that server's", %{conn: conn} do
+    server = server_fixture()
+    path = ~p"/servers/#{server.id}/geofences"
+    assert {:error, {:live_redirect, %{to: ^path}}} = live(conn, ~p"/geofences")
+  end
+
+  test "creates an area on its own page, its name in rules following its name", %{conn: conn} do
+    server = server_fixture(%{name: "EU #1"})
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
+
     assert has_element?(view, "#geofence-test-mode")
+    assert has_element?(view, "#geofence-status", "EU #1")
 
     view |> element("#geofence-new") |> render_click()
+    assert_patch(view, ~p"/servers/#{server.id}/geofences/new")
+
+    view
+    |> form("#geofence-form", fence: %{name: "Último setor"})
+    |> render_change(%{"_target" => ["fence", "name"]})
+
+    assert has_element?(view, ~s(#geofence-form input[name="fence[key]"][value="ultimo-setor"]))
 
     view
     |> form("#geofence-form",
@@ -33,16 +99,38 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
     )
     |> render_submit()
 
+    assert_patch(view, ~p"/servers/#{server.id}/geofences")
     assert [fence] = Geofences.list_fences(server.id)
     assert fence.key == "lastcap"
 
     assert %{"maps" => ["kursk"], "zones" => [%{"sectors" => [5], "cells" => ["E5", "F5.7"]}]} =
              fence.boundary
 
-    assert has_element?(view, "#fence-#{fence.id}")
+    assert has_element?(view, "#fence-#{fence.id}", "No rule turns it on")
 
     view |> element("#fence-#{fence.id} button", "Turn on for 30 min") |> render_click()
-    assert has_element?(view, "#geofence-event-rows tr", "Turned on")
+    assert has_element?(view, "#geofence-event-rows li", "Turned on")
+  end
+
+  test "an area shows the rules that turn it on", %{conn: conn} do
+    server = server_fixture()
+    fence = lastcap(server, %{"activation" => "rules"})
+
+    rule_fixture(%{
+      name: "Seeding lastcap",
+      server_id: server.id,
+      actions: [
+        %{
+          type: :activate_geofence,
+          parameters: %{"geofence" => "lastcap", "duration_minutes" => 30}
+        }
+      ]
+    })
+
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
+
+    assert has_element?(view, "#fence-#{fence.id} a", "Seeding lastcap")
+    assert has_element?(view, "#fence-#{fence.id}", "Waits for a rule")
   end
 
   test "an area of several zones is edited as JSON, and bad JSON is shown", %{conn: conn} do
@@ -61,8 +149,9 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
         }
       })
 
-    {:ok, view, _html} = live(conn, ~p"/geofences")
-    view |> element("#fence-#{fence.id} button", "Edit") |> render_click()
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
+    view |> element("#fence-#{fence.id} a", "Edit") |> render_click()
+    assert_patch(view, ~p"/servers/#{server.id}/geofences/#{fence.id}/edit")
 
     assert has_element?(view, ~s(textarea[name="fence[boundary_json]"]))
 
@@ -74,9 +163,20 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
     assert html =~ "is not valid JSON"
   end
 
+  test "an area that is gone sends back to the list", %{conn: conn} do
+    server = server_fixture()
+    path = ~p"/servers/#{server.id}/geofences"
+
+    assert {:error, {:live_redirect, %{to: ^path, flash: %{"error" => _}}}} =
+             live(conn, ~p"/servers/#{server.id}/geofences/999999/edit")
+  end
+
   test "test mode can be turned off", %{conn: conn} do
     server = server_fixture()
-    {:ok, view, _html} = live(conn, ~p"/geofences")
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
+
+    refute has_element?(view, "#geofence-settings-form")
+    view |> element("#geofence-settings-toggle") |> render_click()
 
     view
     |> form("#geofence-settings-form", settings: %{dry_run: "false", poll_seconds: "3"})
@@ -84,62 +184,39 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
 
     assert %{dry_run: false, poll_seconds: 3} = Geofences.get_settings(server.id)
     refute has_element?(view, "#geofence-test-mode")
+    assert has_element?(view, "#geofence-live-mode")
   end
 
   describe "the map" do
-    setup do
-      Req.Test.set_req_test_to_shared()
+    test "opens on the map the server is playing", %{conn: conn} do
+      server = server_fixture()
+      {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
 
-      Req.Test.stub(HllConditionalActions.Crcon, fn conn ->
-        result =
-          case conn.request_path do
-            "/api/get_gamestate" ->
-              %{"current_map" => %{"id" => "kursk_warfare"}}
+      render_async(view)
 
-            "/api/get_detailed_players" ->
-              %{
-                "players" => %{
-                  "p1" => %{
-                    "player_id" => "p1",
-                    "name" => "Ana",
-                    "team" => "allies",
-                    "world_position" => %{"x" => 0.0, "y" => 80_000.0, "z" => 0.0}
-                  },
-                  "p2" => %{
-                    "player_id" => "p2",
-                    "name" => "Xu",
-                    "team" => "axis",
-                    "world_position" => %{"x" => 0.0, "y" => 80_000.0, "z" => 0.0}
-                  }
-                }
-              }
-
-            _other ->
-              true
-          end
-
-        Req.Test.json(conn, %{"result" => result, "failed" => false, "error" => nil})
-      end)
-
-      :ok
+      assert has_element?(view, ~s(#geofence-map-layer option[selected][value="kursk_warfare"]))
+      assert has_element?(view, "#geofence-map-current")
+      assert has_element?(view, "#geofence-status", "Kursk")
     end
 
     test "clicks pick cells and sectors, a drag draws a rectangle", %{conn: conn} do
       server = server_fixture()
-      {:ok, view, _html} = live(conn, ~p"/geofences")
-      view |> element("#geofence-new") |> render_click()
+      {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences/new")
+      render_async(view)
 
       canvas = element(view, "#geofence-editor-map-canvas")
-      assert has_element?(view, "#geofence-editor-map-canvas rect[data-zone=deny]")
+      assert has_element?(view, "#geofence-editor-map-canvas g[data-zone=deny]")
 
       # E5 is the cell just up and left of the centre.
+      view |> element("#geofence-editor-map-tool-cell") |> render_click()
       render_hook(canvas, "map_click", %{"x" => -9_920, "y" => -9_920})
       view |> element("#geofence-editor-map-tool-ninth") |> render_click()
       render_hook(canvas, "map_click", %{"x" => 2_000, "y" => -18_000})
 
-      # The allies start at the top of Kursk: the top row is their sector 1.
+      # A new area is for the Axis, who start at the bottom of Kursk: the
+      # bottom row is their sector 1.
       view |> element("#geofence-editor-map-tool-sector") |> render_click()
-      render_hook(canvas, "map_click", %{"x" => 0, "y" => -80_000})
+      render_hook(canvas, "map_click", %{"x" => 0, "y" => 80_000})
 
       view |> element("#geofence-editor-map-tool-rect") |> render_click()
 
@@ -151,7 +228,8 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
       })
 
       render_hook(canvas, "map_rect", %{"x0" => 1, "y0" => 1, "x1" => 1, "y1" => 9})
-      assert has_element?(view, "#geofence-rects")
+      assert has_element?(view, "#geofence-marked", "→")
+      assert has_element?(view, "#geofence-marked", "Sector 1")
 
       view
       |> form("#geofence-form", fence: %{name: "Drawn", key: "drawn"})
@@ -162,29 +240,51 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
       assert %{"zones" => [%{"cells" => ["E5", "F5.7"], "sectors" => [1, 5], "rects" => [rect]}]} =
                fence.boundary
 
-      assert rect == [-5_000.0, -4_000.0, 5_000.0, 6_000.0]
+      assert rect == [-5_000, -4_000, 5_000, 6_000]
     end
 
-    test "players show live, and those in a forbidden area stand out", %{conn: conn} do
+    test "players show live, and those in a forbidden area are listed", %{conn: conn} do
       server = server_fixture()
+      lastcap(server)
 
-      {:ok, _} =
-        Geofences.create_fence(server.id, %{
-          "key" => "lastcap",
-          "name" => "Lastcap",
-          "activation" => "always",
-          "boundary" => %{"id" => "lastcap", "zones" => [%{"id" => "z", "sectors" => [5]}]}
-        })
-
-      {:ok, view, _html} = live(conn, ~p"/geofences")
-      assert has_element?(view, "#geofence-map-canvas rect[data-zone=deny]")
-
-      view |> element("#geofence-map-live") |> render_click()
+      {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
       render_async(view)
 
+      assert has_element?(view, "#geofence-map-canvas g[data-zone=deny]")
       assert has_element?(view, ~s(#geofence-map-canvas [data-player="Ana"]))
       assert has_element?(view, ~s(#geofence-map-canvas [data-player="Xu"]))
-      assert has_element?(view, "#geofence-map-live-status", "1 in a forbidden area")
+
+      # Sector 5 counted by each side: the bottom row for the Allies, where
+      # Ana stands; the Axis' own home for Xu.
+      assert has_element?(view, ~s(#geofence-map-live-status [data-offender="Ana"]), "Lastcap")
+      refute has_element?(view, ~s(#geofence-map-live-status [data-offender="Xu"]))
+    end
+  end
+
+  describe "every server" do
+    test "shows which server lacks an area, and copies it there", %{conn: conn} do
+      eu = server_fixture(%{name: "EU #1"})
+      br = server_fixture(%{name: "BR #2"})
+      lastcap(eu)
+
+      {:ok, view, _html} = live(conn, ~p"/geofences")
+
+      assert has_element?(view, "#geofence-server-#{eu.id}", "EU #1")
+      assert has_element?(view, "#geofence-row-lastcap", "Always on")
+
+      view |> element("#geofence-copy-lastcap-#{br.id}") |> render_click()
+
+      assert [%{key: "lastcap"}] = Geofences.list_fences(br.id)
+      refute has_element?(view, "#geofence-copy-lastcap-#{br.id}")
+    end
+
+    test "?server= opens that server's page", %{conn: conn} do
+      _eu = server_fixture()
+      br = server_fixture()
+      path = ~p"/servers/#{br.id}/geofences"
+
+      assert {:error, {:live_redirect, %{to: ^path}}} =
+               live(conn, ~p"/geofences?#{[server: br.id]}")
     end
   end
 

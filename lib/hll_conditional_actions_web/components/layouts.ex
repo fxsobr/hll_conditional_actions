@@ -1071,7 +1071,7 @@ defmodule HllConditionalActionsWeb.Layouts do
         %{label: gettext("Simulator"), path: "/rules/simulate"},
         %{
           label: gettext("Map areas"),
-          path: "/geofences",
+          path: (base || "") <> "/geofences",
           permission: :view_rules,
           feature: :geofence,
           prefix: true

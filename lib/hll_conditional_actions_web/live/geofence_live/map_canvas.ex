@@ -1,10 +1,18 @@
 defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
   @moduledoc """
   A layer drawn as an SVG in world coordinates: the tactical map, the A–J ×
-  1–10 grid, the sectors numbered from one side, the areas and the players.
+  1–10 grid, the sectors numbered from each side's home, the areas and the
+  players.
+
+  Sectors carry the number each side gives them (`team: :both`), or one
+  side's number when the area being edited is for that side only. Areas are
+  hatched when players must keep out and plain when they must stay inside;
+  the one picked in the list is outlined, and while editing the other areas
+  that are on show faded.
 
   With a `tool` it is also an editor: a click sends `map_click` with the
-  point in centimetres, a drag with the rectangle tool sends `map_rect`.
+  point in centimetres, a drag with the rectangle tool sends `map_rect`, and
+  the cell under the pointer is outlined with its name.
   """
 
   use HllConditionalActionsWeb, :html
@@ -17,8 +25,16 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
 
   attr :id, :string, required: true
   attr :layer, Layer, required: true
-  attr :team, :atom, default: :allies, doc: "the side the sectors are numbered from"
-  attr :zones, :list, default: [], doc: "`%{mode: :allow | :deny, rects: [Rect]}`"
+
+  attr :team, :atom,
+    default: :both,
+    values: [:allies, :axis, :both],
+    doc: "whose sector numbers to show"
+
+  attr :zones, :list,
+    default: [],
+    doc: "`%{mode: :allow | :deny, rects: [Rect], style: :normal | :selected | :muted}`"
+
   attr :players, :list, default: [], doc: "`%{name, team, position, prohibited?}`"
   attr :tool, :string, default: nil, doc: "nil for a map that only shows"
 
@@ -32,7 +48,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
         half: half,
         square: side / 10,
         font: side / 42,
-        sectors: numbered_sectors(assigns.layer, assigns.team),
+        sectors: numbered_sectors(assigns.layer),
         image: "/images/tac-maps/#{assigns.layer.map}.webp"
       )
 
@@ -44,12 +60,33 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
       data-side={@side}
       viewBox={"#{-@half} #{-@half} #{@side} #{@side}"}
       class={[
-        "block aspect-square w-full touch-none select-none rounded-2xl bg-[#182a35]",
+        "block aspect-square w-full touch-none select-none rounded-2xl bg-secondary",
         @tool && "cursor-crosshair"
       ]}
       role="img"
       aria-label={gettext("Map of %{map}", map: @layer.map_name)}
     >
+      <defs>
+        <pattern
+          id={"#{@id}-deny"}
+          patternUnits="userSpaceOnUse"
+          width={@side / 70}
+          height={@side / 70}
+          patternTransform="rotate(45)"
+        >
+          <rect
+            width={@side / 70}
+            height={@side / 70}
+            style="fill: var(--color-error); fill-opacity: 0.16"
+          />
+          <rect
+            width={@side / 230}
+            height={@side / 70}
+            style="fill: var(--color-error); fill-opacity: 0.55"
+          />
+        </pattern>
+      </defs>
+
       <image
         href={@image}
         x={-@half}
@@ -60,7 +97,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
         opacity="0.85"
       />
 
-      <g stroke="white" stroke-opacity="0.35" vector-effect="non-scaling-stroke">
+      <g stroke="white" stroke-opacity="0.3">
         <line
           :for={i <- 1..9}
           x1={-@half + i * @square}
@@ -81,7 +118,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
         />
       </g>
 
-      <g fill="white" fill-opacity="0.8" font-size={@font} font-family="ui-sans-serif, system-ui">
+      <g fill="white" fill-opacity="0.8" font-size={@font} font-family="ui-monospace, monospace">
         <text
           :for={{letter, i} <- Enum.with_index(columns())}
           x={-@half + (i + 0.5) * @square}
@@ -99,7 +136,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
         </text>
       </g>
 
-      <g :for={{number, sector} <- @sectors}>
+      <g :for={{allies, axis, sector} <- @sectors}>
         <rect
           x={sector.bounds.x_min}
           y={sector.bounds.y_min}
@@ -107,55 +144,53 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
           height={sector.bounds.y_max - sector.bounds.y_min}
           fill="none"
           stroke="white"
-          stroke-opacity="0.85"
-          stroke-width="2"
-          stroke-dasharray="6 4"
+          stroke-opacity="0.6"
+          stroke-width="1.5"
+          stroke-dasharray="6 5"
           vector-effect="non-scaling-stroke"
         />
-        <circle
-          cx={elem(Rect.center(sector.bounds), 0)}
-          cy={elem(Rect.center(sector.bounds), 1)}
-          r={@font * 1.1}
-          fill="#0f172a"
-          fill-opacity="0.75"
+        <.sector_badge
+          :for={{team, number, offset} <- badges(@team, allies, axis)}
+          team={team}
+          number={number}
+          center={Rect.center(sector.bounds)}
+          offset={offset}
+          font={@font}
         />
-        <text
-          x={elem(Rect.center(sector.bounds), 0)}
-          y={elem(Rect.center(sector.bounds), 1) + @font * 0.38}
-          fill="white"
-          font-size={@font * 1.1}
-          font-weight="700"
-          font-family="ui-sans-serif, system-ui"
-          text-anchor="middle"
-        >
-          {number}
-        </text>
       </g>
 
-      <g :for={zone <- @zones}>
+      <g :for={zone <- @zones} data-zone={zone.mode} data-style={zone[:style] || :normal}>
         <rect
           :for={rect <- zone.rects}
-          data-zone={zone.mode}
           x={rect.x_min}
           y={rect.y_min}
           width={rect.x_max - rect.x_min}
           height={rect.y_max - rect.y_min}
-          fill={if zone.mode == :allow, do: "#22c55e", else: "#ef4444"}
-          fill-opacity={if zone.mode == :allow, do: "0.22", else: "0.38"}
-          stroke={if zone.mode == :allow, do: "#4ade80", else: "#f87171"}
-          stroke-width="2"
+          style={zone_style(zone, @id)}
+          stroke-width={if zone[:style] == :selected, do: "3", else: "2"}
+          stroke-dasharray={if zone[:style] == :muted, do: "4 4"}
           vector-effect="non-scaling-stroke"
         />
       </g>
 
       <g :for={player <- @players} data-player={player.name}>
         <circle
+          :if={player.prohibited?}
           cx={elem(player.position, 0)}
           cy={elem(player.position, 1)}
-          r={if player.prohibited?, do: @side / 130, else: @side / 200}
-          fill={if player.team == :allies, do: "#60a5fa", else: "#fb7185"}
-          stroke={if player.prohibited?, do: "#facc15", else: "#0f172a"}
-          stroke-width={if player.prohibited?, do: "3", else: "1"}
+          r={@side / 95}
+          fill="none"
+          style="stroke: var(--color-warning)"
+          stroke-width="2.5"
+          vector-effect="non-scaling-stroke"
+        />
+        <circle
+          cx={elem(player.position, 0)}
+          cy={elem(player.position, 1)}
+          r={@side / 200}
+          style={"fill: #{team_color(player.team)}"}
+          stroke="#0f100e"
+          stroke-width="1.5"
           vector-effect="non-scaling-stroke"
         >
           <title>{player.name}</title>
@@ -164,11 +199,30 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
 
       <g id={"#{@id}-draft"} phx-update="ignore">
         <rect
+          data-hover
+          class="hidden"
+          style="fill: var(--color-primary); fill-opacity: 0.12; stroke: var(--color-primary)"
+          stroke-width="1.5"
+          stroke-dasharray="4 3"
+          vector-effect="non-scaling-stroke"
+          pointer-events="none"
+        />
+        <text
+          data-hover-label
+          class="hidden"
+          style="fill: var(--color-primary)"
+          font-size={@font * 1.1}
+          font-weight="700"
+          font-family="ui-monospace, monospace"
+          paint-order="stroke"
+          stroke="#0f100e"
+          stroke-width={@font / 4}
+          pointer-events="none"
+        />
+        <rect
           data-draft
           class="hidden"
-          fill="#facc15"
-          fill-opacity="0.25"
-          stroke="#facc15"
+          style="fill: var(--color-primary); fill-opacity: 0.2; stroke: var(--color-primary)"
           stroke-width="2"
           vector-effect="non-scaling-stroke"
         />
@@ -179,6 +233,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
         mounted() {
           const svg = this.el
           const draft = svg.querySelector("[data-draft]")
+          const hover = svg.querySelector("[data-hover]")
+          const label = svg.querySelector("[data-hover-label]")
+          const columns = "ABCDEFGHIJ"
           const at = (event) => {
             const p = svg.createSVGPoint()
             p.x = event.clientX
@@ -190,6 +247,33 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
             x: Math.min(a.x, b.x), y: Math.min(a.y, b.y),
             width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y)
           })
+          const hide = () => { hover.classList.add("hidden"); label.classList.add("hidden") }
+          // The cell (or ninth) under the pointer, outlined and named.
+          const showCell = (point) => {
+            const tool = svg.dataset.tool
+            if (tool !== "cell" && tool !== "ninth") return hide()
+            const side = Number(svg.dataset.side), half = side / 2, square = side / 10
+            const col = Math.floor((point.x + half) / square), row = Math.floor((point.y + half) / square)
+            if (col < 0 || col > 9 || row < 0 || row > 9) return hide()
+            let x = -half + col * square, y = -half + row * square, size = square
+            let name = columns[col] + (row + 1)
+            if (tool === "ninth") {
+              size = square / 3
+              const c = Math.min(2, Math.floor((point.x - x) / size))
+              const r = Math.min(2, Math.floor((point.y - y) / size))
+              name += "." + [7, 8, 9, 4, 5, 6, 1, 2, 3][r * 3 + c]
+              x += c * size
+              y += r * size
+            }
+            for (const [k, v] of Object.entries({x, y, width: size, height: size})) hover.setAttribute(k, v)
+            label.setAttribute("x", x + size / 2)
+            label.setAttribute("y", y + size + side / 30)
+            label.setAttribute("text-anchor", "middle")
+            label.textContent = name
+            hover.classList.remove("hidden")
+            label.classList.remove("hidden")
+          }
+          svg.addEventListener("pointerleave", hide)
           svg.addEventListener("pointerdown", (event) => {
             if (!svg.dataset.tool || event.button !== 0) return
             this.start = at(event)
@@ -197,8 +281,10 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
             svg.setPointerCapture(event.pointerId)
           })
           svg.addEventListener("pointermove", (event) => {
-            if (!this.start || svg.dataset.tool !== "rect") return
-            const b = box(this.start, at(event))
+            const point = at(event)
+            if (!this.start) return showCell(point)
+            if (svg.dataset.tool !== "rect") return
+            const b = box(this.start, point)
             if (b.width + b.height < Number(svg.dataset.side) / 150) return
             this.moved = true
             for (const k in b) draft.setAttribute(k, b[k])
@@ -221,12 +307,74 @@ defmodule HllConditionalActionsWeb.GeofenceLive.MapCanvas do
     """
   end
 
+  attr :team, :atom, required: true
+  attr :number, :integer, required: true
+  attr :center, :any, required: true
+  attr :offset, :float, required: true
+  attr :font, :float, required: true
+
+  defp sector_badge(assigns) do
+    {x, y} = assigns.center
+    assigns = assign(assigns, x: x + assigns.offset * assigns.font * 1.25, y: y)
+
+    ~H"""
+    <circle
+      cx={@x}
+      cy={@y}
+      r={@font * 1.05}
+      fill="#0f100e"
+      fill-opacity="0.8"
+      style={"stroke: #{team_color(@team)}"}
+      stroke-width="1.5"
+      vector-effect="non-scaling-stroke"
+    />
+    <text
+      x={@x}
+      y={@y + @font * 0.38}
+      style={"fill: #{team_color(@team)}"}
+      font-size={@font * 1.05}
+      font-weight="700"
+      font-family="ui-sans-serif, system-ui"
+      text-anchor="middle"
+      data-sector={"#{@team}-#{@number}"}
+    >
+      {@number}
+    </text>
+    """
+  end
+
+  defp team_color(:allies), do: "var(--color-allies)"
+  defp team_color(_axis), do: "var(--color-axis)"
+
+  defp badges(:both, allies, axis), do: [{:allies, allies, -1.0}, {:axis, axis, 1.0}]
+  defp badges(:axis, _allies, axis), do: [{:axis, axis, 0.0}]
+  defp badges(_allies, allies, _axis), do: [{:allies, allies, 0.0}]
+
+  defp zone_style(zone, id) do
+    muted? = zone[:style] == :muted
+
+    "fill: #{zone_fill(zone, id)}; fill-opacity: #{if muted?, do: 0.35, else: 1}; " <>
+      "stroke: #{zone_stroke(zone)}; stroke-opacity: #{if muted?, do: 0.5, else: 1}"
+  end
+
+  defp zone_fill(%{mode: :allow}, _id),
+    do: "color-mix(in srgb, var(--color-allies) 22%, transparent)"
+
+  defp zone_fill(_deny, id), do: "url(##{id}-deny)"
+
+  defp zone_stroke(%{style: :selected}), do: "var(--color-primary)"
+  defp zone_stroke(%{mode: :allow}), do: "var(--color-allies)"
+  defp zone_stroke(_deny), do: "var(--color-error)"
+
   defp columns, do: @columns
 
-  defp numbered_sectors(layer, team) do
+  # Each sector with the number the Allies and the Axis give it.
+  defp numbered_sectors(layer) do
+    count = length(layer.sectors)
+
     layer
-    |> Geofence.sectors_from_home(team)
+    |> Geofence.sectors_from_home(:allies)
     |> Enum.with_index(1)
-    |> Enum.map(fn {sector, n} -> {n, sector} end)
+    |> Enum.map(fn {sector, n} -> {n, count + 1 - n, sector} end)
   end
 end

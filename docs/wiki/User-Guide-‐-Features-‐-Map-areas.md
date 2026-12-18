@@ -9,12 +9,14 @@
 ## Menu
 
 - [What it does](#what-it-does)
+- [The page of a server](#the-page-of-a-server)
 - [Drawing an area](#drawing-an-area)
 - [The map](#the-map)
 - [When an area is on](#when-an-area-is-on)
 - [What happens to a player inside](#what-happens-to-a-player-inside)
 - [Test mode and the event log](#test-mode-and-the-event-log)
 - [Turning an area on from a rule](#turning-an-area-on-from-a-rule)
+- [Every server](#every-server)
 - [CRCON permissions](#crcon-permissions)
 - [Where the map data comes from](#where-the-map-data-comes-from)
 
@@ -29,20 +31,55 @@ every player's position from CRCON, works out who is where they should not
 be, and responds as the area says.
 
 Install it per server from **Modules**. It appears under **Rules → Map
-areas**.
+areas**, for the server picked in the header: switching server there
+switches the areas shown.
+
+## The page of a server
+
+The strip on top says whether the server is in test mode, which map it is
+playing now, how many areas are on, how many players were read and how
+many stand in a forbidden area. The gear opens the module settings.
+
+Each area reads as a sentence: who must keep out of (or stay inside)
+what, on which maps, and what happens. Beside it, its state:
+
+| State | Meaning |
+|---|---|
+| Always on | The area applies whenever the module runs |
+| On until 14:32 | A rule (or **Turn on for 30 min**) turned it on |
+| Waits for a rule | Off until one of the rules listed under it turns it on |
+| No rule turns it on | It waits for a rule, but no rule of this server names it: **Create one** |
+| Not on this map | It is limited to maps or a mode the server is not playing |
+| Disabled | Turned off by hand |
+
+Clicking an area's name outlines it on the map. **New area** and
+**Edit** open the editor on a page of its own.
 
 ## Drawing an area
 
-The simple fields cover one zone:
+The editor has the map with the drawing tools on the left and the area in
+three steps on the right.
 
-- **Players must**: keep out of the area, or stay inside it.
-- **Sectors**, counted from each side's own: 1 is the side's own first
-  sector, 5 the enemy's last. The same area is the bottom row for one side
-  and the top row for the other, and on Offensive it follows the attack
-  direction.
-- **Grid cells**: such as `E5`, or `E5.7` for one ninth of it (numpad
-  layout: 7 8 9 on top, 1 2 3 at the bottom).
-- **Only on these maps** and **Game mode**: leave empty to apply everywhere.
+- **Name** and **Name in rules**: the name in rules is what rules turn
+  the area on by. For a new area it follows the name as you type
+  (`Último setor` becomes `ultimo-setor`) until you edit it.
+- **1 · Where and who**: keep out of the area or stay inside it, for
+  both sides or one. What is marked on the map shows as chips that can
+  be removed one by one. **Cells** can also be typed: `E5`, or `E5.7`
+  for one ninth of it (numpad layout: 7 8 9 on top, 1 2 3 at the
+  bottom). **Game mode** and **Maps** limit where the area applies:
+  leave them empty to apply everywhere.
+- **2 · When it applies**: always, or while a rule keeps it on. The
+  rules that turn it on are listed, with a link to create one.
+- **3 · What happens**: only record, warn, or warn then kill, written
+  as a sentence with its numbers. Time between kills, kick, edge
+  tolerance and exemptions are under **More options**.
+
+Sectors are counted from each side's own home: 1 is the side's own first
+sector, 5 the enemy's last. The same sector 5 is the bottom row for one
+side and the top row for the other, and on Offensive it follows the
+attack direction. An area for one side numbers the map for that side; an
+area for both shows each side's number, and a click picks the Allies'.
 
 Sectors, cells and rectangles drawn on the map add up. For several
 zones, use **Edit as JSON**. Rectangles are in world coordinates
@@ -67,11 +104,16 @@ allow zones and shrinks deny zones by that many centimetres.
 
 ## The map
 
-The map shows the tactical map of a layer with the A–J × 1–10 grid and
-the sectors, numbered for the side picked in **Sectors counted for**.
-Areas to keep out of are red, areas to stay in green. Pick any map and
-mode: this only changes what is shown, not where the area applies. When
-the area is limited to some maps or a game mode, the map follows.
+The map opens on the layer the server is playing, read from CRCON, and
+marks it **the server's map now**. When the server cannot be read, the
+page says so and shows another map. Any map and mode can be picked: this
+only changes what is shown, not where the area applies. When the area
+being edited is limited to some maps or a game mode, the map follows.
+
+The A–J × 1–10 grid and the sectors are drawn with each sector's number
+for the Allies and for the Axis. Areas to keep out of are red and
+hatched, areas to stay in blue. While editing, the area being edited is
+outlined and the other areas that are on are faded.
 
 While an area is being edited, the map is also where it is drawn:
 
@@ -85,11 +127,11 @@ While an area is being edited, the map is also where it is drawn:
 The fields beside the map follow every click, and the other way round.
 Nothing is saved until **Save**.
 
-**Show players live** reads every player's position every 3 seconds
-while the page is open: allies blue, axis red, and those in a forbidden
-area with a yellow ring. When the server is on another map, the page
-says so and offers to show it. Outside the editor the map shows every
-area that is on.
+**Players live**, on by default, reads every player's position every 3
+seconds while the page is open: allies blue, axis red, and those in a
+forbidden area with a yellow ring. **In a forbidden area now** lists them
+with their cell and the area. When another map is shown, the page offers
+to go back to the server's.
 
 ## When an area is on
 
@@ -127,19 +169,30 @@ and kicks are marked *test*: nothing reached the game.
 Turn test mode off only after the log shows the area catches the right
 players. Events are kept for 14 days.
 
-**Right now** shows the map being played, how many players have a
-position and how many are in a forbidden area.
 
 ## Turning an area on from a rule
 
 Two actions, under **Map areas** in the rule editor:
 
-- **Turn a map area on**: the area's key and for how many minutes. Running
-  it again extends the time.
+- **Turn a map area on**: the area, picked by its name, and for how many
+  minutes. Running it again extends the time.
 - **Turn a map area off**.
+
+The area list comes from the servers the rule runs on. When the area is
+missing on some of them, the editor names them: there the action does
+nothing until the area is copied (see below).
 
 Both act on the server, not on a player, and do nothing in a rule's test
 mode beyond recording what they would have done.
+
+## Every server
+
+**Map areas** without a server picked shows every server with the map it
+is on and whether it is in test mode, then a table of the areas by
+server. An area belongs to one server; areas with the same name in rules
+on several servers are turned on by the same rule on each. Where a
+server lacks an area, **+ Copy here** copies it there, exemptions and
+all. With a single server, the page goes straight to that server's.
 
 ## CRCON permissions
 

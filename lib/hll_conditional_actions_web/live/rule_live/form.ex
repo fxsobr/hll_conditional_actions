@@ -45,6 +45,7 @@ defmodule HllConditionalActionsWeb.RuleLive.Form do
   alias HllConditionalActions.Engine.Escalation
   alias HllConditionalActions.Engine.Evaluator
   alias HllConditionalActions.Engine.Samples
+  alias HllConditionalActions.Geofences
   alias HllConditionalActions.Rules
   alias HllConditionalActions.Rules.Action
   alias HllConditionalActions.Rules.Bench
@@ -909,7 +910,35 @@ defmodule HllConditionalActionsWeb.RuleLive.Form do
         preview.trigger_event
       )
     )
+    |> assign(:geofence_areas, geofence_areas(socket.assigns.servers, preview))
     |> assign_bench()
+  end
+
+  # The map areas the rule's map area actions can name: those of the servers
+  # it runs on, each with the servers that have it and the ones that do not.
+  defp geofence_areas(servers, rule) do
+    if Enum.any?(rule.actions || [], &(&1.type in [:activate_geofence, :deactivate_geofence])) do
+      servers = replay_servers(servers, rule)
+
+      servers
+      |> Enum.map(& &1.id)
+      |> Geofences.list_fences_for_servers()
+      |> Enum.group_by(& &1.key)
+      |> Enum.map(fn {key, fences} ->
+        ids = MapSet.new(fences, & &1.server_id)
+        {on, missing} = Enum.split_with(servers, &MapSet.member?(ids, &1.id))
+
+        %{
+          key: key,
+          name: hd(fences).name,
+          on: Enum.map(on, & &1.name),
+          missing: Enum.map(missing, & &1.name)
+        }
+      end)
+      |> Enum.sort_by(&String.downcase(&1.name))
+    else
+      []
+    end
   end
 
   # The events are loaded once per trigger and scope, the published rule is
@@ -1417,6 +1446,7 @@ defmodule HllConditionalActionsWeb.RuleLive.Form do
               trigger={@trigger}
               webhooks={@discord_webhooks}
               webhook_statuses={@webhook_statuses}
+              geofences={@geofence_areas}
               example={@example}
               escalating?={@escalating?}
               deliveries={@deliveries}
