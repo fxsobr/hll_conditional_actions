@@ -772,6 +772,10 @@ defmodule HllConditionalActionsWeb.BenchComponents do
   attr :deliveries, :map, default: %{}
   attr :testing?, :boolean, default: false
 
+  attr :geofences, :list,
+    default: [],
+    doc: "the map areas of the servers the rule runs on, for the map area actions"
+
   def action_drawer(assigns) do
     current = Enum.find(assigns.actions, &(&1.index == assigns.editing))
     type = current && action_type(current)
@@ -876,6 +880,7 @@ defmodule HllConditionalActionsWeb.BenchComponents do
                 batch?={@batch?}
                 example={@example}
                 trigger={@trigger}
+                geofences={@geofences}
               />
             </div>
             <details
@@ -1005,6 +1010,7 @@ defmodule HllConditionalActionsWeb.BenchComponents do
   attr :batch?, :boolean, default: false
   attr :example, :any, default: nil
   attr :trigger, :atom, required: true
+  attr :geofences, :list, default: []
 
   defp action_editor(assigns) do
     type = action_type(assigns.action)
@@ -1042,7 +1048,15 @@ defmodule HllConditionalActionsWeb.BenchComponents do
       <div :if={param_type == :text and opts[:template]} class="-mb-6 flex justify-end">
         <.variables_button />
       </div>
+      <.geofence_picker
+        :if={key == :geofence}
+        name={"#{@action.name}[parameters][#{key}]"}
+        id={"#{@action.id}_parameters_#{key}"}
+        value={to_string(@parameters["geofence"] || "")}
+        areas={@geofences}
+      />
       <.param_input
+        :if={key != :geofence}
         name={"#{@action.name}[parameters][#{key}]"}
         id={"#{@action.id}_parameters_#{key}"}
         label={Labels.action_param(key)}
@@ -1064,6 +1078,72 @@ defmodule HllConditionalActionsWeb.BenchComponents do
     <p :for={message <- @errors} class="flex items-center gap-1.5 text-sm text-error">
       <.icon name="hero-exclamation-circle" class="size-4 shrink-0" />{message}
     </p>
+    """
+  end
+
+  # ── Map area actions ───────────────────────────────────────────────────────
+
+  attr :name, :string, required: true
+  attr :id, :string, required: true
+  attr :value, :string, default: ""
+
+  attr :areas, :list,
+    default: [],
+    doc: "`%{key, name, on: [server name], missing: [server name]}`"
+
+  # The area by its name, and on which of the rule's servers it exists: on a
+  # server without it, the action does nothing.
+  defp geofence_picker(assigns) do
+    area = Enum.find(assigns.areas, &(&1.key == String.downcase(assigns.value)))
+
+    options =
+      Enum.map(assigns.areas, &{&1.name, &1.key}) ++
+        if(area || assigns.value == "",
+          do: [],
+          else: [{gettext("%{key} (not found)", key: assigns.value), assigns.value}]
+        )
+
+    assigns = assign(assigns, area: area, options: options)
+
+    ~H"""
+    <div class="flex flex-col gap-2">
+      <label class="flex flex-col gap-1.5">
+        <span class="text-xs text-muted">{gettext("Map area")}</span>
+        <select id={@id} name={@name} class="bench-tile">
+          <option value="">{gettext("Choose an area")}</option>
+          {Phoenix.HTML.Form.options_for_select(@options, @value)}
+        </select>
+      </label>
+      <p
+        :if={@area && @area.missing == []}
+        id={"#{@id}_coverage"}
+        class="text-xs text-primary"
+      >
+        {ngettext(
+          "Exists on the server this rule runs on.",
+          "Exists on all %{count} servers this rule runs on.",
+          length(@area.on)
+        )}
+      </p>
+      <p
+        :if={@area && @area.missing != []}
+        id={"#{@id}_coverage"}
+        class="rounded-2xl bg-warning/13 px-3.5 py-2.5 text-[0.8125rem] text-warning"
+      >
+        {gettext("Missing on %{servers}: there this action does nothing.",
+          servers: Enum.join(@area.missing, ", ")
+        )}
+        <a href="/geofences" target="_blank" class="font-semibold hover:underline">
+          {gettext("Copy it there")}
+        </a>
+      </p>
+      <p :if={@areas == []} class="text-xs text-subtle">
+        {gettext("The servers this rule runs on have no map area yet.")}
+        <a href="/geofences" target="_blank" class="text-primary hover:underline">
+          {gettext("Open map areas")}
+        </a>
+      </p>
+    </div>
     """
   end
 

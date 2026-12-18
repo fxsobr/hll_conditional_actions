@@ -170,6 +170,9 @@ defmodule HllConditionalActionsWeb.Router do
       live "/servers/:server_id/matches/:id", MatchLive.Show, :show
       live "/servers/:server_id/rules", RuleLive.Index, :index
       live "/servers/:server_id/history", ExecutionLive.Index, :index
+      live "/servers/:server_id/geofences", GeofenceLive.Index, :index
+      live "/servers/:server_id/geofences/new", GeofenceLive.Index, :new
+      live "/servers/:server_id/geofences/:id/edit", GeofenceLive.Index, :edit
       live "/servers/:server_id/attention", AttentionLive, :index
       live "/servers/:server_id/tickets", TicketLive.Index, :index
       live "/servers/:server_id/tickets/settings", TicketLive.Settings, :edit
@@ -212,7 +215,7 @@ defmodule HllConditionalActionsWeb.Router do
       live "/tickets/:id", TicketLive.Show, :show
       live "/achievements", AchievementLive, :index
       live "/balance", BalanceLive.Index, :index
-      live "/geofences", GeofenceLive.Index, :index
+      live "/geofences", GeofenceLive.All, :index
       live "/seasons", SeasonLive.Index, :index
       live "/seasons/new", SeasonLive.Index, :new
       live "/seasons/:id", SeasonLive.Show, :show

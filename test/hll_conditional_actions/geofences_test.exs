@@ -12,6 +12,7 @@ defmodule HllConditionalActions.GeofencesTest do
   alias HllConditionalActions.Geofences.Watcher
 
   doctest HllConditionalActions.Geofences.Live
+  doctest HllConditionalActions.Geofences, only: [key_from_name: 1]
   alias HllConditionalActions.Rules.Action
 
   setup :set_req_test_to_shared
@@ -146,6 +147,66 @@ defmodule HllConditionalActions.GeofencesTest do
 
       assert Geofences.prune_events() == 1
       assert [%{player_id: "p1"}] = Geofences.list_events(server.id)
+    end
+  end
+
+  describe "across servers" do
+    test "an area is copied to another server, exemptions and all, but not twice" do
+      from = server_fixture()
+      to = server_fixture()
+
+      {:ok, fence} =
+        Geofences.create_fence(
+          from.id,
+          fence_attrs(%{"exemptions" => %{"exempt_vip" => "true", "exempt_flags" => "🛡"}})
+        )
+
+      assert {:ok, copy} = Geofences.copy_fence(fence, to.id)
+      assert copy.server_id == to.id
+      assert copy.key == "lastcap"
+      assert copy.boundary == fence.boundary
+      assert copy.exemptions.exempt_vip
+      assert copy.exemptions.exempt_flags == ["🛡"]
+
+      assert {:error, _changeset} = Geofences.copy_fence(fence, to.id)
+
+      assert [_, _] = Geofences.list_fences_for_servers([from.id, to.id])
+    end
+
+    test "the rules that turn an area on are found by its name in rules" do
+      server = server_fixture()
+      other = server_fixture()
+
+      turns_on =
+        rule_fixture(%{
+          server_id: server.id,
+          actions: [
+            %{
+              type: :activate_geofence,
+              parameters: %{"geofence" => " LastCap ", "duration_minutes" => 30}
+            }
+          ]
+        })
+
+      _elsewhere =
+        rule_fixture(%{
+          server_id: other.id,
+          actions: [
+            %{
+              type: :activate_geofence,
+              parameters: %{"geofence" => "lastcap", "duration_minutes" => 30}
+            }
+          ]
+        })
+
+      _off =
+        rule_fixture(%{
+          server_id: server.id,
+          actions: [%{type: :deactivate_geofence, parameters: %{"geofence" => "lastcap"}}]
+        })
+
+      assert %{"lastcap" => [rule]} = Geofences.rules_by_key(server)
+      assert rule.id == turns_on.id
     end
   end
 

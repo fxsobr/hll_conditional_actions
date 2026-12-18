@@ -76,6 +76,86 @@ defmodule HllConditionalActions.Geofences do
   @spec delete_fence(Fence.t()) :: {:ok, Fence.t()} | {:error, Ecto.Changeset.t()}
   def delete_fence(%Fence{} = fence), do: fence |> Repo.delete() |> tap_changed(fence.server_id)
 
+  @doc "The areas of several servers, by name."
+  @spec list_fences_for_servers([term()]) :: [Fence.t()]
+  def list_fences_for_servers(server_ids) do
+    Fence |> where([f], f.server_id in ^server_ids) |> order_by(:name) |> Repo.all()
+  end
+
+  @doc """
+  Copies an area to another server under the same key, switched off until a
+  rule turns it on there. Fails like `create_fence/2` when that server
+  already has an area with the key.
+  """
+  @spec copy_fence(Fence.t(), term()) :: {:ok, Fence.t()} | {:error, Ecto.Changeset.t()}
+  def copy_fence(%Fence{} = fence, server_id) do
+    attrs =
+      fence
+      |> Map.take([
+        :key,
+        :name,
+        :enabled,
+        :activation,
+        :boundary,
+        :teams,
+        :action,
+        :message,
+        :grace_seconds,
+        :warning_count,
+        :cooldown_seconds,
+        :kick_after,
+        :reset_after_seconds,
+        :tolerance_cm
+      ])
+      |> Map.put(:exemptions, exemptions_attrs(fence.exemptions))
+
+    create_fence(server_id, attrs)
+  end
+
+  defp exemptions_attrs(%{} = exemptions),
+    do: exemptions |> Map.from_struct() |> Map.drop([:__meta__, :id])
+
+  defp exemptions_attrs(_none), do: %{}
+
+  @doc """
+  The rules that turn areas on, by the key their action names, among the
+  rules that run on `server` (switched off ones included: the page says
+  which state each is in).
+  """
+  @spec rules_by_key(HllConditionalActions.Servers.Server.t()) :: %{String.t() => [map()]}
+  def rules_by_key(server) do
+    for rule <- HllConditionalActions.Rules.list_rules_applying_to(server),
+        action <- rule.actions,
+        action.type == :activate_geofence,
+        key = action |> HllConditionalActions.Rules.Action.param(:geofence) |> normalize_key(),
+        key != "",
+        reduce: %{} do
+      acc -> Map.update(acc, key, [rule], &Enum.uniq_by(&1 ++ [rule], fn r -> r.id end))
+    end
+  end
+
+  defp normalize_key(key), do: key |> to_string() |> String.trim() |> String.downcase()
+
+  @doc """
+  A key for rules to name an area by, made from its name.
+
+      iex> HllConditionalActions.Geofences.key_from_name("Último setor dos Aliados")
+      "ultimo-setor-dos-aliados"
+      iex> HllConditionalActions.Geofences.key_from_name("  ")
+      ""
+  """
+  @spec key_from_name(String.t() | nil) :: String.t()
+  def key_from_name(name) do
+    (name || "")
+    |> String.normalize(:nfd)
+    |> String.replace(~r/\p{Mn}/u, "")
+    |> String.downcase()
+    |> String.replace(~r/[^a-z0-9]+/, "-")
+    |> String.trim("-")
+    |> String.slice(0, 40)
+    |> String.trim("-")
+  end
+
   defp tap_changed({:ok, _fence} = result, server_id) do
     changed(server_id)
     result

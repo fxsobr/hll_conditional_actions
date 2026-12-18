@@ -1,12 +1,19 @@
 defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   @moduledoc """
-  Map areas (`HllConditionalActions.Geofences`): each server's areas, the
-  watcher's status, test mode, and what the areas did or would have done.
+  One server's map areas (`HllConditionalActions.Geofences`), under
+  `/servers/:server_id/geofences`, so the header's server switch scopes it
+  like every other server page.
 
-  An area of one zone is edited with simple fields and on the map
-  (`GeofenceLive.MapCanvas`): clicks pick cells and sectors, a drag draws a
-  rectangle. Several zones are edited as the boundary's JSON. The map can
-  also show every player live, read from CRCON while the page is open.
+    * `:index` - the areas as sentences (who must keep out of what, where,
+      what happens, which rule turns them on), the map the server is playing
+      now with the players live, who stands in a forbidden area, and what the
+      areas did or would have done.
+    * `:new` / `:edit` - the editor on a page of its own: the map with the
+      drawing tools on the left, the area in three steps on the right.
+
+  The map opens on the layer the server is on, read from CRCON; any other
+  layer can be picked. Sectors carry the number each side gives them, or,
+  while editing an area for one side, that side's numbers.
   """
 
   use HllConditionalActionsWeb, :live_view
@@ -14,7 +21,6 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   on_mount {HllConditionalActionsWeb.UserAuth, {:ensure_permission, :view_rules}}
 
   alias HllConditionalActions.Accounts
-  alias HllConditionalActions.Features
   alias HllConditionalActions.Geofence
   alias HllConditionalActions.Geofence.Boundary
   alias HllConditionalActions.Geofence.Grid
@@ -25,69 +31,94 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   alias HllConditionalActions.Geofences.Live
   alias HllConditionalActions.Rules.Exemptions
   alias HllConditionalActions.Servers
+  alias HllConditionalActionsWeb.GeofenceLive.Text
 
   import HllConditionalActionsWeb.GeofenceLive.MapCanvas, only: [map_canvas: 1]
+  import HllConditionalActionsWeb.CommunityComponents, only: [pill_button: 1]
 
   @events 100
   @tools ~w(cell ninth sector rect)
   @live_ms 3_000
 
   @impl Phoenix.LiveView
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     user = socket.assigns.current_user
-    ids = Enum.map(Servers.list_servers_for(user), & &1.id)
-    installed = Features.installed_by_server(ids)
 
-    servers =
-      user
-      |> Servers.list_servers_for()
-      |> Enum.filter(&MapSet.member?(Map.get(installed, &1.id, MapSet.new()), :geofence))
+    case Enum.find(Servers.list_servers_for(user), &(to_string(&1.id) == params["server_id"])) do
+      nil ->
+        {:ok, push_navigate(socket, to: ~p"/geofences")}
 
-    {:ok,
-     socket
-     |> assign(:page_title, gettext("Map areas"))
-     |> assign(:servers, servers)
-     |> assign(:can_manage?, Accounts.can?(user, :manage_rules))
-     |> assign(:maps, map_options())
-     |> assign(:server, nil)
-     |> assign(:editing, nil)
-     |> assign(:form, nil)
-     |> assign(:simple?, true)
-     |> assign(zone: nil, fence_params: %{}, json_text: "", tool: "cell")
-     |> assign(preview_layer: "kursk_warfare", preview_team: :allies)
-     |> assign(live?: false, follow_live?: false, polling?: false, live: nil)
-     |> stream(:events, [])}
+      server ->
+        if connected?(socket) do
+          Geofences.subscribe(server.id)
+          send(self(), :poll_live)
+        end
+
+        {:ok,
+         socket
+         |> assign(:page_title, gettext("Map areas"))
+         |> assign(:server, server)
+         |> assign(:base, ~p"/servers/#{server.id}/geofences")
+         |> assign(:can_manage?, Accounts.can?(user, :manage_rules))
+         |> assign(:maps, map_options())
+         |> assign(selected: nil, settings_open?: false)
+         |> assign(editing: nil, form: nil, simple?: true, key_touched?: true)
+         |> assign(zone: nil, fence_params: %{}, json_text: "", tool: "cell")
+         |> assign(live?: connected?(socket), follow_live?: true, polling?: false, live: nil)
+         |> load()
+         |> then(&assign(&1, preview_layer: known_layer(&1.assigns.status), layer_note: nil))
+         |> stream(:events, Geofences.list_events(server.id, limit: @events))}
+    end
   end
 
   @impl Phoenix.LiveView
-  def handle_params(params, _url, socket) do
-    server = pick_server(socket.assigns.servers, params["server"])
-    previous = socket.assigns.server
+  def handle_params(params, _url, socket),
+    do: {:noreply, apply_action(socket, socket.assigns.live_action, params)}
 
-    socket =
-      if server && (is_nil(previous) or previous.id != server.id) do
-        if previous && connected?(socket), do: unsubscribe(previous.id)
-        if connected?(socket), do: Geofences.subscribe(server.id)
-
-        socket
-        |> assign(:server, server)
-        |> assign(:editing, nil)
-        |> assign(:form, nil)
-        |> assign(live?: false, live: nil)
-        |> load()
-        |> then(&assign(&1, :preview_layer, default_layer(&1.assigns.status)))
-        |> stream(:events, Geofences.list_events(server.id, limit: @events), reset: true)
-      else
-        assign(socket, :server, server)
-      end
-
-    {:noreply, socket}
+  defp apply_action(socket, :index, _params) do
+    assign(socket, editing: nil, form: nil, page_title: gettext("Map areas"))
   end
 
-  defp unsubscribe(server_id),
-    do: Phoenix.PubSub.unsubscribe(HllConditionalActions.PubSub, "geofences:#{server_id}")
+  defp apply_action(socket, :new, _params) do
+    if socket.assigns.can_manage? do
+      fence = %Fence{
+        server_id: socket.assigns.server.id,
+        teams: "axis",
+        action: "punish",
+        grace_seconds: 20,
+        warning_count: 3,
+        message: gettext("Leave {area}: you have {seconds} s."),
+        exemptions: %Exemptions{},
+        boundary: %{
+          "id" => "area",
+          "game_modes" => ["warfare"],
+          "zones" => [%{"id" => "area", "mode" => "deny", "sectors" => [5]}]
+        }
+      }
 
-  defp load(%{assigns: %{server: nil}} = socket), do: socket
+      socket
+      |> assign(:page_title, gettext("New map area"))
+      |> assign(:key_touched?, false)
+      |> edit(fence)
+    else
+      push_patch(socket, to: socket.assigns.base)
+    end
+  end
+
+  defp apply_action(socket, :edit, %{"id" => id}) do
+    with true <- socket.assigns.can_manage?,
+         %Fence{} = fence <- Geofences.get_fence(socket.assigns.server.id, id) do
+      socket
+      |> assign(:page_title, fence.name)
+      |> assign(:key_touched?, true)
+      |> edit(fence)
+    else
+      _other ->
+        socket
+        |> put_flash(:error, gettext("That map area is gone."))
+        |> push_patch(to: socket.assigns.base)
+    end
+  end
 
   defp load(socket) do
     server = socket.assigns.server
@@ -95,6 +126,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
     socket
     |> assign(:fences, Geofences.list_fences(server.id))
+    |> assign(:rules_by_key, Geofences.rules_by_key(server))
     |> assign(:settings, settings)
     |> assign(:settings_form, to_form(Geofences.change_settings(settings), as: :settings))
     |> assign(:status, Geofences.status(server.id))
@@ -104,41 +136,12 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   # ── Events ─────────────────────────────────────────────────────────────────
 
   @impl Phoenix.LiveView
-  def handle_event("new", _params, socket) do
-    if socket.assigns.can_manage? do
-      fence = %Fence{
-        server_id: socket.assigns.server.id,
-        message:
-          gettext("{area}: forbidden area. Leave within {seconds} seconds or you will be killed."),
-        exemptions: %Exemptions{},
-        boundary: %{
-          "id" => "area",
-          "zones" => [%{"id" => "area", "mode" => "deny", "sectors" => [5]}]
-        }
-      }
-
-      {:noreply, edit(socket, fence)}
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_event("edit", %{"id" => id}, socket) do
-    case socket.assigns.can_manage? && Geofences.get_fence(socket.assigns.server.id, id) do
-      %Fence{} = fence -> {:noreply, edit(socket, fence)}
-      _other -> {:noreply, socket}
-    end
-  end
-
-  def handle_event("cancel", _params, socket),
-    do: {:noreply, assign(socket, editing: nil, form: nil)}
-
-  def handle_event("validate", %{"fence" => params}, socket),
-    do: {:noreply, socket |> take_params(params) |> rebuild(:validate)}
+  def handle_event("validate", %{"fence" => params} = all, socket),
+    do: {:noreply, socket |> take_params(params, all["_target"]) |> rebuild(:validate)}
 
   def handle_event("save", %{"fence" => params}, socket) do
     if socket.assigns.can_manage? do
-      socket = take_params(socket, params)
+      socket = take_params(socket, params, nil)
       attrs = fence_attrs(socket.assigns)
       fence = socket.assigns.editing
 
@@ -148,12 +151,13 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
           else: Geofences.create_fence(socket.assigns.server.id, attrs)
 
       case result do
-        {:ok, _fence} ->
+        {:ok, saved} ->
           {:noreply,
            socket
            |> put_flash(:info, gettext("Map area saved."))
-           |> assign(editing: nil, form: nil)
-           |> load()}
+           |> load()
+           |> assign(:selected, saved.id)
+           |> push_patch(to: socket.assigns.base)}
 
         {:error, changeset} ->
           {:noreply, assign(socket, :form, to_form(changeset, as: :fence))}
@@ -203,11 +207,18 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     {:noreply, load(socket)}
   end
 
+  def handle_event("toggle_settings", _params, socket),
+    do: {:noreply, update(socket, :settings_open?, &(!&1))}
+
   def handle_event("save_settings", %{"settings" => attrs}, socket) do
     if socket.assigns.can_manage? do
       case Geofences.save_settings(socket.assigns.settings, attrs) do
         {:ok, _settings} ->
-          {:noreply, socket |> put_flash(:info, gettext("Settings saved.")) |> load()}
+          {:noreply,
+           socket
+           |> put_flash(:info, gettext("Settings saved."))
+           |> assign(:settings_open?, false)
+           |> load()}
 
         {:error, changeset} ->
           {:noreply, assign(socket, :settings_form, to_form(changeset, as: :settings))}
@@ -217,30 +228,44 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     end
   end
 
-  def handle_event("refresh_status", _params, socket), do: {:noreply, load(socket)}
+  # Picking an area in the list outlines it on the map, and shows a map it
+  # applies on when the one shown is not.
+  def handle_event("select", %{"id" => id}, socket) do
+    case Enum.find(socket.assigns.fences, &(to_string(&1.id) == id)) do
+      nil ->
+        {:noreply, socket}
+
+      fence ->
+        selected = if socket.assigns.selected == fence.id, do: nil, else: fence.id
+        zone = zone_from_boundary(fence.boundary)
+
+        socket =
+          if selected && preview_layer(socket.assigns) &&
+               !fits?(zone, preview_layer(socket.assigns)),
+             do:
+               assign(
+                 socket,
+                 :preview_layer,
+                 first_layer(List.first(zone.maps), zone.game_mode).id
+               ),
+             else: socket
+
+        {:noreply, assign(socket, :selected, selected)}
+    end
+  end
 
   # ── The map ──
 
-  def handle_event("preview", %{"preview" => preview}, socket) do
-    layer = if Maps.layer(:hll, preview["layer"]), do: preview["layer"]
-    team = if preview["team"] == "axis", do: :axis, else: :allies
-
-    {:noreply,
-     assign(socket,
-       preview_layer: layer || socket.assigns.preview_layer,
-       preview_team: team
-     )}
+  def handle_event("preview", %{"preview" => %{"layer" => layer}}, socket) do
+    if Maps.layer(:hll, layer),
+      do: {:noreply, assign(socket, preview_layer: layer, follow_live?: false, layer_note: nil)},
+      else: {:noreply, socket}
   end
 
   def handle_event("follow_live", _params, socket) do
-    case socket.assigns.live do
-      %{layer: layer} when is_binary(layer) ->
-        if Maps.layer(:hll, layer),
-          do: {:noreply, assign(socket, :preview_layer, layer)},
-          else: {:noreply, socket}
-
-      _other ->
-        {:noreply, socket}
+    case current_layer(socket.assigns) do
+      nil -> {:noreply, socket}
+      layer -> {:noreply, assign(socket, preview_layer: layer, layer_note: nil)}
     end
   end
 
@@ -250,7 +275,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   def handle_event("live", _params, socket) do
     live? = !socket.assigns.live?
     if live? and connected?(socket), do: send(self(), :poll_live)
-    {:noreply, assign(socket, live?: live?, follow_live?: live?)}
+    {:noreply, assign(socket, :live?, live?)}
   end
 
   def handle_event("map_click", %{"x" => x, "y" => y}, socket) do
@@ -288,12 +313,19 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     end
   end
 
+  def handle_event("remove_sector", %{"sector" => sector}, socket) do
+    {:noreply,
+     socket
+     |> update_zone(&%{&1 | sectors: List.delete(&1.sectors, sector)})
+     |> rebuild(:validate)}
+  end
+
   @impl Phoenix.LiveView
   def handle_info({:geofence_event, event}, socket),
     do: {:noreply, stream_insert(socket, :events, event, at: 0, limit: @events)}
 
   def handle_info({:geofence_status, server_id, status}, socket) do
-    if socket.assigns.server && socket.assigns.server.id == server_id,
+    if socket.assigns.server.id == server_id,
       do: {:noreply, assign(socket, status: status, now: DateTime.utc_now())},
       else: {:noreply, socket}
   end
@@ -308,8 +340,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   def handle_info(
         :poll_live,
         %{assigns: %{live?: true, polling?: false, server: server}} = socket
-      )
-      when not is_nil(server) do
+      ) do
     {:noreply,
      socket
      |> assign(:polling?, true)
@@ -328,13 +359,41 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
     if socket.assigns.live?, do: Process.send_after(self(), :poll_live, @live_ms)
 
-    socket =
-      if socket.assigns.follow_live? and Maps.layer(:hll, live.layer),
-        do: assign(socket, preview_layer: live.layer, follow_live?: false),
-        else: socket
-
-    {:noreply, assign(socket, live: live, polling?: false)}
+    {:noreply, socket |> assign(live: live, polling?: false) |> follow(live)}
   end
+
+  # The first read decides the map shown: the server's, unless the area being
+  # edited does not apply there. When nothing could be read, a map is still
+  # shown, and the page says why it is that one.
+  defp follow(%{assigns: %{follow_live?: false}} = socket, _live), do: socket
+
+  defp follow(socket, %{layer: layer}) when is_binary(layer) do
+    layer = Maps.layer(:hll, layer)
+    zone = socket.assigns.zone
+
+    cond do
+      is_nil(layer) ->
+        socket |> fallback(:unknown_layer) |> assign(:follow_live?, false)
+
+      socket.assigns.editing && !fits?(zone, layer) ->
+        assign(socket, :follow_live?, false)
+
+      true ->
+        assign(socket, preview_layer: layer.id, follow_live?: false, layer_note: nil)
+    end
+  end
+
+  defp follow(socket, _live), do: socket |> fallback(:read_failed) |> assign(:follow_live?, false)
+
+  defp fallback(%{assigns: %{preview_layer: nil}} = socket, note),
+    do: assign(socket, preview_layer: fallback_layer(socket.assigns), layer_note: note)
+
+  defp fallback(socket, _note), do: socket
+
+  defp fallback_layer(%{zone: %{} = zone}),
+    do: first_layer(List.first(zone.maps), zone.game_mode).id
+
+  defp fallback_layer(_assigns), do: first_layer(nil, "warfare").id
 
   defp read_live(server) do
     with {:ok, layer} <- Live.layer(server),
@@ -354,6 +413,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     |> assign(:editing, fence)
     |> assign(:fence_params, %{})
     |> assign(:zone, zone)
+    |> assign(:tool, "sector")
     |> assign(:simple?, simple?(fence.boundary))
     |> assign(:json_text, Jason.encode!(fence.boundary || %{}, pretty: true))
     |> follow_scope()
@@ -373,8 +433,22 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   defp fence_attrs(assigns), do: Map.put(assigns.fence_params, "boundary", assigns.json_text)
 
-  defp take_params(socket, params) do
-    socket = assign(socket, :fence_params, Map.drop(params, ["zone", "boundary_json"]))
+  defp take_params(socket, params, target) do
+    # A new area's name in rules follows its name while it is typed, until
+    # the name in rules is edited itself.
+    touched? = socket.assigns.key_touched? or target == ["fence", "key"]
+    follow? = not touched? and (target != nil or params["key"] in [nil, ""])
+
+    params =
+      if follow?,
+        do: Map.put(params, "key", Geofences.key_from_name(params["name"] || "")),
+        else: params
+
+    socket =
+      assign(socket,
+        fence_params: Map.drop(params, ["zone", "boundary_json"]),
+        key_touched?: touched?
+      )
 
     cond do
       is_map(params["zone"]) ->
@@ -416,11 +490,15 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   defp zone_from_params(params, zone) do
     %{
       mode: params["mode"] || zone.mode,
-      sectors: params |> Map.get("sectors", []) |> List.wrap() |> Enum.reject(&(&1 == "")),
-      cells: params["cells"] || "",
+      sectors:
+        if(Map.has_key?(params, "sectors"),
+          do: params["sectors"] |> List.wrap() |> Enum.reject(&(&1 == "")),
+          else: zone.sectors
+        ),
+      cells: params["cells"] || zone.cells,
       rects: decode_rects(params["rects"], zone.rects),
       maps: params |> Map.get("maps", []) |> List.wrap() |> Enum.reject(&(&1 == "")),
-      game_mode: params["game_mode"] || ""
+      game_mode: params["game_mode"] || zone.game_mode
     }
   end
 
@@ -457,34 +535,51 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   defp split(text), do: String.split(text || "", ~r/[\s,;]+/, trim: true)
 
+  defp fits?(nil, _layer), do: true
+
+  defp fits?(zone, layer) do
+    (zone.maps == [] or layer.map in zone.maps) and
+      (zone.game_mode == "" or layer.mode == zone.game_mode)
+  end
+
   # The map follows the maps and game mode the area is limited to.
   defp follow_scope(%{assigns: %{zone: zone}} = socket) do
-    layer = preview_layer(socket.assigns)
+    case preview_layer(socket.assigns) do
+      nil ->
+        if zone.maps == [],
+          do: socket,
+          else: assign(socket, :preview_layer, first_layer(hd(zone.maps), zone.game_mode).id)
 
-    fits? =
-      (zone.maps == [] or layer.map in zone.maps) and
-        (zone.game_mode == "" or layer.mode == zone.game_mode)
-
-    if fits? do
-      socket
-    else
-      map = List.first(zone.maps) || layer.map
-      assign(socket, :preview_layer, first_layer(map, zone.game_mode).id)
+      layer ->
+        if fits?(zone, layer),
+          do: socket,
+          else:
+            assign(
+              socket,
+              :preview_layer,
+              first_layer(List.first(zone.maps) || layer.map, zone.game_mode).id
+            )
     end
   end
 
   defp first_layer(map, mode) do
     candidates =
-      Enum.filter(Maps.layers(:hll), &(&1.map == map and (mode == "" or &1.mode == mode)))
+      Enum.filter(
+        Maps.layers(:hll),
+        &((is_nil(map) or &1.map == map) and (mode in [nil, ""] or &1.mode == mode))
+      )
+      |> Enum.sort_by(&{&1.map_name, &1.id})
 
-    Enum.find(candidates, &(&1.id == "#{map}_warfare")) || List.first(candidates) ||
-      Maps.layer(:hll, "#{map}_warfare") || hd(Maps.layers(:hll))
+    Enum.find(candidates, &(&1.id == "#{&1.map}_warfare")) || List.first(candidates) ||
+      hd(Maps.layers(:hll))
   end
 
   # ── Map clicks ──
 
-  defp map_editable?(assigns),
-    do: assigns.can_manage? and assigns.editing != nil and assigns.simple?
+  defp map_editable?(assigns) do
+    assigns.can_manage? and assigns.editing != nil and assigns.simple? and
+      preview_layer(assigns) != nil
+  end
 
   defp click(zone, assigns, point) do
     layer = preview_layer(assigns)
@@ -493,7 +588,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     case assigns.tool do
       "cell" -> toggle_cell(zone, layer, point, false)
       "ninth" -> toggle_cell(zone, layer, point, true)
-      "sector" -> toggle_sector(zone, layer, assigns.preview_team, point)
+      "sector" -> toggle_sector(zone, layer, sector_team(assigns), point)
       "rect" -> remove_rect_at(zone, point)
     end
   end
@@ -541,20 +636,93 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     end
   end
 
-  # ── What the map shows ──
-
-  defp preview_layer(assigns), do: Maps.layer(:hll, assigns.preview_layer)
-
-  defp default_layer(status) do
-    case status do
-      %{layer: id} when is_binary(id) -> if Maps.layer(:hll, id), do: id, else: "kursk_warfare"
-      _other -> "kursk_warfare"
+  # Sectors count from the home of the side the area is for; an area for
+  # both sides counts each side's from its own home, so a click is read as
+  # the Allies' number.
+  defp sector_team(assigns) do
+    case editing_teams(assigns) do
+      "axis" -> :axis
+      _other -> :allies
     end
   end
 
-  # The areas drawn, and the ones each player is checked against: the area
-  # being edited, or every area that is on.
-  defp drawn_boundaries(%{editing: %Fence{}} = assigns) do
+  defp editing_teams(%{form: %{source: changeset}}),
+    do: Ecto.Changeset.get_field(changeset, :teams) || "both"
+
+  defp editing_teams(_assigns), do: "both"
+
+  defp canvas_team(assigns) do
+    case editing_teams(assigns) do
+      "axis" -> :axis
+      "allies" -> :allies
+      _both -> :both
+    end
+  end
+
+  # ── What the map shows ──
+
+  defp preview_layer(%{preview_layer: nil}), do: nil
+  defp preview_layer(assigns), do: Maps.layer(:hll, assigns.preview_layer)
+
+  defp known_layer(%{layer: id}) when is_binary(id), do: if(Maps.layer(:hll, id), do: id)
+  defp known_layer(_status), do: nil
+
+  # The layer the server is playing, as last read.
+  defp current_layer(assigns) do
+    case assigns.live do
+      %{layer: layer} when is_binary(layer) -> if Maps.layer(:hll, layer), do: layer
+      _other -> known_layer(assigns.status)
+    end
+  end
+
+  # The areas drawn: while editing, the one being edited and, faded, the
+  # other areas that are on; otherwise every area that is on, the picked one
+  # outlined. Players are checked against the ones not faded.
+  defp drawn_areas(%{editing: %Fence{} = editing} = assigns) do
+    others =
+      for fence <- assigns.fences,
+          fence.id != editing.id,
+          Fence.active?(fence, assigns.now),
+          boundary = Fence.boundary(fence),
+          do: area(fence, boundary, :muted)
+
+    case edited_boundary(assigns) do
+      {:ok, boundary} ->
+        changeset = assigns.form.source
+
+        [
+          %{
+            name: Ecto.Changeset.get_field(changeset, :name) || "",
+            boundary: boundary,
+            teams: Ecto.Changeset.get_field(changeset, :teams),
+            tolerance: Ecto.Changeset.get_field(changeset, :tolerance_cm) || 0,
+            style: :selected
+          }
+          | others
+        ]
+
+      _other ->
+        others
+    end
+  end
+
+  defp drawn_areas(assigns) do
+    for fence <- assigns.fences,
+        Fence.active?(fence, assigns.now) or fence.id == assigns.selected,
+        boundary = Fence.boundary(fence),
+        do: area(fence, boundary, if(fence.id == assigns.selected, do: :selected, else: :normal))
+  end
+
+  defp area(fence, boundary, style),
+    do: %{
+      name: fence.name,
+      boundary: boundary,
+      teams: fence.teams,
+      tolerance: fence.tolerance_cm,
+      style: style
+    }
+
+  defp edited_boundary(assigns) do
     boundary =
       if assigns.simple? do
         zone = %{assigns.zone | cells: preview_cells(assigns.zone.cells)}
@@ -566,50 +734,53 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         end
       end
 
-    teams = Ecto.Changeset.get_field(assigns.form.source, :teams)
-    tolerance = Ecto.Changeset.get_field(assigns.form.source, :tolerance_cm) || 0
-
-    case boundary && Boundary.cast(boundary) do
-      {:ok, b} -> [%{boundary: b, teams: teams, tolerance: tolerance}]
-      _other -> []
-    end
-  end
-
-  defp drawn_boundaries(assigns) do
-    for fence <- assigns.fences,
-        Fence.active?(fence, assigns.now),
-        boundary = Fence.boundary(fence),
-        do: %{boundary: boundary, teams: fence.teams, tolerance: fence.tolerance_cm}
+    if boundary, do: Boundary.cast(boundary), else: :error
   end
 
   defp preview_cells(cells), do: cells |> split() |> Enum.filter(&Grid.valid?/1) |> Enum.join(",")
 
+  defp sides("allies"), do: [:allies]
+  defp sides("axis"), do: [:axis]
+  defp sides(_both), do: [:allies, :axis]
+
   defp map_view(assigns) do
-    layer = preview_layer(assigns)
-    drawn = drawn_boundaries(assigns)
+    case preview_layer(assigns) do
+      nil -> nil
+      layer -> map_view(assigns, layer)
+    end
+  end
+
+  defp map_view(assigns, layer) do
+    drawn = drawn_areas(assigns)
 
     resolved =
       for area <- drawn,
-          do: Geofence.resolve(area.boundary, layer, assigns.preview_team)
+          team <- sides(area.teams),
+          do: {area, Geofence.resolve(area.boundary, layer, team)}
 
-    zones = for {:ok, r} <- resolved, zone <- r.zones, do: zone
-    reasons = for {:unavailable, reason} <- resolved, do: reason
+    zones =
+      for {area, {:ok, r}} <- resolved, zone <- r.zones, uniq: true do
+        %{mode: zone.mode, rects: zone.rects, style: area.style}
+      end
+
+    reasons =
+      for {area, {:unavailable, reason}} <- resolved, area.style != :muted, uniq: true, do: reason
 
     live = assigns.live
+    current = current_layer(assigns)
 
-    {players, other_layer} =
-      cond do
-        not assigns.live? or is_nil(live) -> {[], nil}
-        live.layer != layer.id -> {[], live.layer}
-        true -> {Enum.map(live.players, &mark(&1, checks(drawn, layer))), nil}
-      end
+    players =
+      if (assigns.live? and live) && live.layer == layer.id,
+        do: Enum.map(live.players, &mark(&1, checks(drawn, layer))),
+        else: []
 
     %{
       layer: layer,
       zones: zones,
-      reasons: Enum.uniq(reasons),
+      reasons: reasons,
       players: players,
-      other_layer: other_layer,
+      current?: current == layer.id,
+      current: current && Maps.layer(:hll, current),
       drawn?: drawn != []
     }
   end
@@ -619,21 +790,25 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     for team <- [:allies, :axis], into: %{} do
       resolved =
         for area <- drawn,
-            area.teams in ["both", to_string(team), nil],
+            area.style != :muted,
+            team in sides(area.teams),
             {:ok, resolved} <- [Geofence.resolve(area.boundary, layer, team)],
-            do: {resolved, area.tolerance}
+            do: {area.name, resolved, area.tolerance}
 
       {team, resolved}
     end
   end
 
   defp mark(player, checks) do
-    prohibited? =
-      Enum.any?(Map.get(checks, player.team, []), fn {resolved, tolerance} ->
-        Geofence.evaluate(resolved, player.position, tolerance_cm: tolerance).state == :prohibited
+    breaking =
+      Enum.find_value(Map.get(checks, player.team, []), fn {name, resolved, tolerance} ->
+        state = Geofence.evaluate(resolved, player.position, tolerance_cm: tolerance).state
+        if state == :prohibited, do: name
       end)
 
-    Map.put(player, :prohibited?, prohibited?)
+    player
+    |> Map.put(:prohibited?, breaking != nil)
+    |> Map.put(:area, breaking)
   end
 
   defp layer_options do
@@ -644,17 +819,8 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
       {name,
        layers
        |> Enum.sort_by(& &1.id)
-       |> Enum.map(&{layer_label(&1), &1.id})}
+       |> Enum.map(&{Text.layer(&1), &1.id})}
     end)
-  end
-
-  # "warfare night" for kursk_warfare_night or PHL_L_1944_Warfare_Night.
-  defp layer_label(layer) do
-    layer.id
-    |> String.downcase()
-    |> String.replace_prefix("#{layer.map}_", "")
-    |> String.replace(~r/^[a-z]{3}_[a-z]_[0-9]{4}_/, "")
-    |> String.replace("_", " ")
   end
 
   defp map_options do
@@ -663,9 +829,6 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     |> Enum.map(&{&1.map_name, &1.map})
     |> Enum.sort()
   end
-
-  defp pick_server([], _id), do: nil
-  defp pick_server(servers, id), do: Enum.find(servers, hd(servers), &(to_string(&1.id) == id))
 
   defp reason_text(:not_this_layer),
     do: gettext("The area does not apply on this map or mode.")
@@ -678,7 +841,9 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   # ── Render ─────────────────────────────────────────────────────────────────
 
   @impl Phoenix.LiveView
-  def render(assigns) do
+  def render(%{live_action: action} = assigns) when action in [:new, :edit] do
+    assigns = assign(assigns, :view, map_view(assigns))
+
     ~H"""
     <Layouts.app
       flash={@flash}
@@ -686,39 +851,126 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
       current_path={@current_path}
       nav={assigns[:nav]}
       page_title={@page_title}
-      page_subtitle={gettext("Areas of the map players must keep out of")}
+      crumb={gettext("Map areas · %{server}", server: @server.name)}
+      back={@base}
+      back_label={gettext("Back to the map areas")}
     >
-      <.empty_state
-        :if={@servers == []}
-        icon="hero-map"
-        title={gettext("No server runs the map areas")}
-        description={gettext("Install it from a server's Modules page.")}
-      />
+      <:actions>
+        <.pill_button patch={@base}>{gettext("Cancel")}</.pill_button>
+        <.pill_button id="geofence-save" type="submit" form="geofence-form" primary>
+          {gettext("Save area")}
+        </.pill_button>
+      </:actions>
 
-      <div :if={@server} class="flex flex-col gap-5">
-        <nav :if={length(@servers) > 1} class="flex flex-wrap gap-1.5" aria-label={gettext("Server")}>
-          <.link
-            :for={server <- @servers}
-            patch={~p"/geofences?#{[server: server.id]}"}
-            aria-current={server.id == @server.id && "page"}
-            class={[
-              "rounded-full border px-3 py-1 text-[0.8125rem]",
-              if(server.id == @server.id,
-                do: "border-base-content bg-base-content font-semibold text-base-100",
-                else: "border-base-300 text-subtle hover:text-base-content"
-              )
-            ]}
-          >
-            {server.name}
-          </.link>
-        </nav>
+      <div
+        id="geofence-editor"
+        class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]"
+      >
+        <section
+          id="geofence-editor-map"
+          class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <div
+              :if={@simple?}
+              class="flex flex-wrap gap-1 rounded-full bg-secondary p-1"
+              role="group"
+              aria-label={gettext("Drawing tool")}
+            >
+              <button
+                :for={{tool, label} <- tools()}
+                id={"geofence-editor-map-tool-#{tool}"}
+                type="button"
+                phx-click="tool"
+                phx-value-tool={tool}
+                aria-pressed={to_string(tool == @tool)}
+                class={[
+                  "rounded-full px-3.5 py-1.5 text-xs transition-colors",
+                  if(tool == @tool,
+                    do: "bg-base-content font-semibold text-base-100",
+                    else: "text-subtle hover:text-base-content"
+                  )
+                ]}
+              >
+                {label}
+              </button>
+            </div>
+            <span class="flex-1"></span>
+            <.layer_picker id="geofence-editor-map" view={@view} />
+          </div>
+          <p class="text-[0.8125rem] text-subtle">
+            {if @simple?,
+              do: tool_hint(@tool, editing_teams(assigns)),
+              else: gettext("The map shows the JSON; edit it on the right.")}
+          </p>
 
-        <.status_card status={@status} settings={@settings} missing={missing_permissions(@server)} />
+          <.map_body
+            id="geofence-editor-map"
+            view={@view}
+            team={canvas_team(assigns)}
+            tool={map_editable?(assigns) && @tool}
+            note={@layer_note}
+          />
+          <.legend live?={@live?} />
+          <p :for={reason <- (@view && @view.reasons) || []} class="text-sm text-warning">
+            {reason_text(reason)}
+          </p>
+        </section>
+
+        <.fence_form
+          form={@form}
+          simple?={@simple?}
+          maps={@maps}
+          zone={@zone}
+          boundary_json={@json_text}
+          layer={@view && @view.layer}
+          rules={rules_for(@rules_by_key, @form)}
+          server={@server}
+          settings={@settings}
+          new?={is_nil(@editing.id)}
+        />
+      </div>
+    </Layouts.app>
+    """
+  end
+
+  def render(assigns) do
+    assigns =
+      assign(assigns,
+        view: map_view(assigns),
+        missing: missing_permissions(assigns.server)
+      )
+
+    ~H"""
+    <Layouts.app
+      flash={@flash}
+      current_user={@current_user}
+      current_path={@current_path}
+      nav={assigns[:nav]}
+      page_title={@page_title}
+      page_subtitle={gettext("Parts of the map a side must keep out of, or stay inside")}
+    >
+      <:actions :if={@can_manage?}>
+        <.pill_button id="geofence-new" patch={"#{@base}/new"} primary icon="hero-plus">
+          {gettext("New area")}
+        </.pill_button>
+      </:actions>
+
+      <div class="flex flex-col gap-4">
+        <.status_strip
+          server={@server}
+          settings={@settings}
+          view={@view}
+          fences={@fences}
+          now={@now}
+          live={@live}
+          can_manage?={@can_manage?}
+        />
 
         <section
-          :if={@can_manage?}
+          :if={@settings_open? and @can_manage?}
           id="geofence-settings"
-          class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
+          class="rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
         >
           <.form
             for={@settings_form}
@@ -744,279 +996,401 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
           </.form>
         </section>
 
-        <section
-          id="geofence-list"
-          class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
+        <p
+          :if={@missing != []}
+          id="geofence-missing-permissions"
+          class="rounded-2xl bg-warning/13 px-4 py-3 text-sm text-warning"
         >
-          <header class="flex flex-wrap items-center gap-2">
-            <h2 class="flex-1 font-display text-lg font-semibold">{gettext("Areas")}</h2>
-            <.button
-              :if={@can_manage? and is_nil(@form)}
-              id="geofence-new"
-              type="button"
-              color="primary"
-              icon="hero-plus"
-              phx-click="new"
-              label={gettext("New area")}
-            />
-          </header>
+          {gettext("The server's CRCON key lacks what the areas need: %{permissions}.",
+            permissions: Enum.join(@missing, ", ")
+          )}
+        </p>
 
-          <p :if={@fences == []} class="text-sm text-subtle">
-            {gettext(
-              "No area yet. A common first one: the enemy's last sector, turned on by a rule while the server is seeding."
-            )}
-          </p>
-
-          <ul class="flex flex-col divide-y divide-base-300">
-            <li
-              :for={fence <- @fences}
-              id={"fence-#{fence.id}"}
-              class="flex flex-wrap items-center gap-3 py-3"
+        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
+          <div class="flex min-w-0 flex-col gap-4">
+            <section
+              id="geofence-list"
+              class="flex flex-col gap-2.5 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
             >
-              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="flex items-center gap-2 font-semibold">
-                  {fence.name}
-                  <code class="rounded bg-base-200 px-1.5 text-xs font-normal text-subtle">
-                    {fence.key}
-                  </code>
+              <header class="flex items-baseline gap-2">
+                <h2 class="flex-1 font-display text-xl font-semibold">
+                  {gettext("Areas of this server")}
+                </h2>
+                <span class="text-xs text-muted">
+                  {ngettext("%{count} area", "%{count} areas", length(@fences))}
                 </span>
-                <span class="text-xs text-subtle">
-                  {activation_text(fence, @now)} · {action_text(fence)} · {teams_text(fence.teams)}
-                </span>
-              </div>
-              <span class={[
-                "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                if(Fence.active?(fence, @now),
-                  do: "bg-primary/15 text-primary",
-                  else: "bg-base-200 text-subtle"
-                )
-              ]}>
-                {if Fence.active?(fence, @now), do: gettext("On"), else: gettext("Off")}
-              </span>
-              <div :if={@can_manage?} class="flex flex-wrap gap-1.5">
-                <.button
-                  :if={
-                    fence.activation == "rules" and fence.enabled and not Fence.active?(fence, @now)
-                  }
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  phx-click="turn_on"
-                  phx-value-key={fence.key}
-                  label={gettext("Turn on for 30 min")}
-                />
-                <.button
-                  :if={fence.activation == "rules" and Fence.active?(fence, @now)}
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  phx-click="turn_off"
-                  phx-value-key={fence.key}
-                  label={gettext("Turn off")}
-                />
-                <.button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  phx-click="toggle"
-                  phx-value-id={fence.id}
-                  label={if fence.enabled, do: gettext("Disable"), else: gettext("Enable")}
-                />
-                <.button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  phx-click="edit"
-                  phx-value-id={fence.id}
-                  label={gettext("Edit")}
-                />
-                <.button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  color="danger"
-                  phx-click="delete"
-                  phx-value-id={fence.id}
-                  data-confirm={gettext("Delete this area? Its events stay.")}
-                  label={gettext("Delete")}
-                />
-              </div>
-            </li>
-          </ul>
-        </section>
+              </header>
 
-        <div :if={@form} id="geofence-editor" class="grid items-start gap-5 xl:grid-cols-2">
-          <.map_panel
-            id="geofence-editor-map"
-            view={map_view(assigns)}
-            team={@preview_team}
-            tool={map_editable?(assigns) && @tool}
-            live?={@live?}
-            live={@live}
-            json?={!@simple?}
-          />
-          <.fence_form
-            form={@form}
-            simple?={@simple?}
-            maps={@maps}
-            zone={@zone}
-            boundary_json={@json_text}
-            layer={Maps.layer(:hll, @preview_layer)}
-          />
-        </div>
+              <p :if={@fences == []} class="text-sm text-subtle">
+                {gettext(
+                  "No area yet. A common first one: the enemy's last sector, turned on by a rule while the server is seeding."
+                )}
+              </p>
 
-        <.map_panel
-          :if={is_nil(@form)}
-          id="geofence-map"
-          view={map_view(assigns)}
-          team={@preview_team}
-          tool={nil}
-          live?={@live?}
-          live={@live}
-          json?={false}
-        />
+              <.area_card
+                :for={fence <- @fences}
+                fence={fence}
+                now={@now}
+                selected?={fence.id == @selected}
+                rules={Map.get(@rules_by_key, fence.key, [])}
+                layer={@view && @view.layer}
+                can_manage?={@can_manage?}
+                base={@base}
+                server={@server}
+              />
+            </section>
 
-        <section
-          id="geofence-events"
-          class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
-        >
-          <header class="flex flex-col gap-1">
-            <h2 class="font-display text-lg font-semibold">{gettext("What happened")}</h2>
-            <p class="text-sm text-subtle">
-              {gettext(
-                "The latest %{count} events, live. In test mode they are marked \"test\": nothing reached the game.",
-                count: 100
-              )}
-            </p>
-          </header>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead class="text-xs text-muted">
-                <tr>
-                  <th class="py-2 pr-3 font-medium">{gettext("When")}</th>
-                  <th class="py-2 pr-3 font-medium">{gettext("Area")}</th>
-                  <th class="py-2 pr-3 font-medium">{gettext("What")}</th>
-                  <th class="py-2 pr-3 font-medium">{gettext("Player")}</th>
-                  <th class="py-2 pr-3 font-medium">{gettext("Where")}</th>
-                  <th class="py-2 pr-3 font-medium">{gettext("Detail")}</th>
-                </tr>
-              </thead>
-              <tbody id="geofence-event-rows" phx-update="stream">
-                <tr id="geofence-events-empty" class="hidden only:table-row">
-                  <td colspan="6" class="py-3 text-subtle">{gettext("Nothing yet.")}</td>
-                </tr>
-                <tr
+            <section
+              id="geofence-events"
+              class="flex flex-col gap-2 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
+            >
+              <header class="flex flex-col gap-0.5">
+                <h2 class="font-display text-lg font-semibold">{gettext("What happened")}</h2>
+                <p class="text-xs text-muted">
+                  {gettext("Live. In test mode, what would have reached the game is marked \"test\".")}
+                </p>
+              </header>
+              <ol
+                id="geofence-event-rows"
+                phx-update="stream"
+                class="flex max-h-[26rem] flex-col overflow-y-auto"
+              >
+                <li id="geofence-events-empty" class="hidden py-2 text-sm text-subtle only:block">
+                  {gettext("Nothing yet.")}
+                </li>
+                <li
                   :for={{dom_id, event} <- @streams.events}
                   id={dom_id}
-                  class="border-t border-base-300"
+                  class="grid grid-cols-[4.25rem_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-base-300 py-2 text-[0.8125rem] first:border-t-0"
+                  title={event.detail}
                 >
-                  <td class="py-2 pr-3">
-                    <.local_time id={"#{dom_id}-at"} at={event.inserted_at} format="time" />
-                  </td>
-                  <td class="py-2 pr-3">{event.geofence_name}</td>
-                  <td class="py-2 pr-3">
-                    <span class={["font-medium", kind_tone(event.kind)]}>{kind_text(event.kind)}</span>
-                    <span
-                      :if={event.simulated and event.kind in ~w(warned punished kicked)}
-                      class="ml-1 rounded-full bg-warning/15 px-1.5 text-[0.6875rem] text-warning"
-                    >
-                      {gettext("test")}
-                    </span>
-                  </td>
-                  <td class="py-2 pr-3">{event.player_name}</td>
-                  <td class="py-2 pr-3 tabular-nums">{event.cell}</td>
-                  <td class="max-w-[22rem] truncate py-2 pr-3 text-subtle" title={event.detail}>
-                    {event.detail}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                  <.local_time
+                    id={"#{dom_id}-at"}
+                    at={event.inserted_at}
+                    format="time"
+                    class="font-mono text-xs text-muted"
+                  />
+                  <span class="truncate">
+                    <strong :if={event.player_name} class="font-semibold">{event.player_name}</strong>
+                    <span class={kind_tone(event.kind)}>{kind_text(event.kind)}</span>
+                    <span :if={event.cell} class="font-mono text-xs text-subtle">· {event.cell}</span>
+                    <span class="text-muted">· {event.geofence_name}</span>
+                  </span>
+                  <span
+                    :if={event.simulated and event.kind in ~w(warned punished kicked)}
+                    class="rounded-full bg-accent/13 px-2 py-0.5 text-[0.6875rem] font-semibold text-accent"
+                  >
+                    {gettext("test")}
+                  </span>
+                </li>
+              </ol>
+            </section>
           </div>
-        </section>
+
+          <section
+            id="geofence-map"
+            class="grid gap-4 rounded-[1.75rem] bg-base-100 p-4 sm:p-5 2xl:grid-cols-[minmax(0,1fr)_14rem]"
+          >
+            <div class="flex min-w-0 flex-col gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <.layer_picker id="geofence-map" view={@view} />
+                <span class="flex-1"></span>
+                <label class="flex items-center gap-2 text-[0.8125rem] text-subtle">
+                  <input
+                    id="geofence-map-live"
+                    type="checkbox"
+                    checked={@live?}
+                    phx-click="live"
+                    class="size-4 accent-[var(--color-primary)]"
+                  />
+                  {gettext("Players live")}
+                </label>
+              </div>
+              <.map_body id="geofence-map" view={@view} team={:both} tool={nil} note={@layer_note} />
+              <.legend live?={@live?} />
+              <p :if={@view && !@view.drawn?} class="text-sm text-subtle">
+                {gettext("No area is on right now.")}
+              </p>
+            </div>
+
+            <.offenders view={@view} live?={@live?} live={@live} settings={@settings} />
+          </section>
+        </div>
       </div>
     </Layouts.app>
     """
   end
 
+  # ── Pieces ─────────────────────────────────────────────────────────────────
+
+  attr :server, :map, required: true
+  attr :settings, :any, required: true
+  attr :view, :map, default: nil
+  attr :fences, :list, required: true
+  attr :now, :any, required: true
+  attr :live, :map, default: nil
+  attr :can_manage?, :boolean, required: true
+
+  defp status_strip(assigns) do
+    assigns =
+      assign(assigns,
+        active: Enum.count(assigns.fences, &Fence.active?(&1, assigns.now)),
+        players: assigns.view && length(assigns.view.players),
+        inside: assigns.view && Enum.count(assigns.view.players, & &1.prohibited?),
+        current: assigns.view && assigns.view.current
+      )
+
+    ~H"""
+    <section
+      id="geofence-status"
+      class="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[1.375rem] bg-base-100 px-4 py-3"
+    >
+      <.pill :if={@settings.dry_run} id="geofence-test-mode" tone="simulating">
+        {gettext("Test mode · nothing reaches the game")}
+      </.pill>
+      <.pill :if={!@settings.dry_run} id="geofence-live-mode" tone="error">
+        {gettext("Live · warnings and kills reach the game")}
+      </.pill>
+      <span class="text-sm text-subtle">
+        <%= if @current do %>
+          {gettext("Now on %{server}:", server: @server.name)}
+          <strong class="font-semibold text-base-content">{Text.layer(@current)}</strong>
+        <% else %>
+          {gettext("Reading what %{server} is playing...", server: @server.name)}
+        <% end %>
+      </span>
+      <span class="flex-1"></span>
+      <span class="flex items-baseline gap-1.5">
+        <strong class="font-display text-xl font-semibold">{@active}</strong>
+        <span class="text-[0.8125rem] text-muted">{ngettext("area on", "areas on", @active)}</span>
+      </span>
+      <span :if={@players} class="flex items-baseline gap-1.5">
+        <strong class="font-display text-xl font-semibold">{@players}</strong>
+        <span class="text-[0.8125rem] text-muted">{gettext("players read")}</span>
+      </span>
+      <span :if={@inside} class="flex items-baseline gap-1.5">
+        <strong class={["font-display text-xl font-semibold", @inside > 0 && "text-warning"]}>
+          {@inside}
+        </strong>
+        <span class="text-[0.8125rem] text-muted">{gettext("in a forbidden area")}</span>
+      </span>
+      <button
+        :if={@can_manage?}
+        id="geofence-settings-toggle"
+        type="button"
+        phx-click="toggle_settings"
+        class="flex size-10 items-center justify-center rounded-full bg-secondary text-subtle hover:text-base-content"
+        aria-label={gettext("Module settings")}
+      >
+        <.icon name="hero-cog-6-tooth" class="size-[1.125rem]" />
+      </button>
+    </section>
+    """
+  end
+
+  attr :fence, :map, required: true
+  attr :now, :any, required: true
+  attr :selected?, :boolean, default: false
+  attr :rules, :list, default: []
+  attr :layer, :any, default: nil
+  attr :can_manage?, :boolean, default: false
+  attr :base, :string, required: true
+  attr :server, :map, required: true
+
+  defp area_card(assigns) do
+    fence = assigns.fence
+    zone = zone_from_boundary(fence.boundary)
+
+    assigns =
+      assign(assigns,
+        on?: Fence.active?(fence, assigns.now),
+        mode: zone.mode,
+        here?: is_nil(assigns.layer) or fits?(zone, assigns.layer)
+      )
+
+    ~H"""
+    <article
+      id={"fence-#{@fence.id}"}
+      class={[
+        "flex flex-col gap-1.5 rounded-[1.125rem] border p-3",
+        cond do
+          @selected? -> "border-primary/60 bg-secondary"
+          @on? -> "border-base-300 bg-secondary"
+          true -> "border-dashed border-base-300"
+        end
+      ]}
+    >
+      <div class="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          class={[
+            "size-3 shrink-0 rounded-[3px] border-[1.5px]",
+            if(@mode == "allow", do: "border-allies bg-allies/25", else: "border-error bg-error/30")
+          ]}
+        ></span>
+        <button
+          type="button"
+          phx-click="select"
+          phx-value-id={@fence.id}
+          aria-pressed={to_string(@selected?)}
+          class={[
+            "min-w-0 flex-1 truncate text-left text-[0.9375rem] font-semibold",
+            !@on? && "text-subtle"
+          ]}
+        >
+          {@fence.name}
+        </button>
+        <.area_state fence={@fence} on?={@on?} here?={@here?} rules={@rules} />
+      </div>
+      <p class={["text-[0.8125rem] leading-snug", if(@on?, do: "text-subtle", else: "text-muted")]}>
+        {Text.rule(@fence)} · {Text.scope(@fence)} · {Text.action(@fence)}
+      </p>
+      <p
+        :if={@fence.activation == "rules" and @rules != []}
+        class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted"
+      >
+        <.icon name="hero-bolt" class="size-3.5 text-accent" />
+        {ngettext("Turned on by the rule", "Turned on by the rules", length(@rules))}
+        <span :for={rule <- @rules} class="inline-flex items-center gap-1">
+          <.link navigate={~p"/rules/#{rule.id}"} class="text-accent hover:underline">{rule.name}</.link>
+          <span :if={rule_state_tone(rule) != "success"} class="text-muted">({rule_state_label(rule)})</span>
+        </span>
+      </p>
+      <p
+        :if={@fence.activation == "rules" and @fence.enabled and @rules == []}
+        class="text-xs text-warning"
+      >
+        {gettext("Waits for a rule, but no rule of this server turns it on.")}
+        <.link
+          :if={@can_manage?}
+          navigate={~p"/rules/new?#{[server_id: @server.id]}"}
+          class="font-semibold hover:underline"
+        >
+          {gettext("Create one")}
+        </.link>
+      </p>
+      <div :if={@can_manage?} class="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-xs">
+        <.link patch={"#{@base}/#{@fence.id}/edit"} class="font-semibold text-primary hover:underline">
+          {gettext("Edit")}
+        </.link>
+        <button
+          :if={@fence.activation == "rules" and @fence.enabled and not @on?}
+          type="button"
+          phx-click="turn_on"
+          phx-value-key={@fence.key}
+          class="text-subtle hover:text-base-content"
+        >
+          {gettext("Turn on for 30 min")}
+        </button>
+        <button
+          :if={@fence.activation == "rules" and @on?}
+          type="button"
+          phx-click="turn_off"
+          phx-value-key={@fence.key}
+          class="text-subtle hover:text-base-content"
+        >
+          {gettext("Turn off")}
+        </button>
+        <button
+          type="button"
+          phx-click="toggle"
+          phx-value-id={@fence.id}
+          class="text-subtle hover:text-base-content"
+        >
+          {if @fence.enabled, do: gettext("Disable"), else: gettext("Enable")}
+        </button>
+        <button
+          type="button"
+          phx-click="delete"
+          phx-value-id={@fence.id}
+          data-confirm={gettext("Delete this area? Its events stay.")}
+          class="text-error/80 hover:text-error"
+        >
+          {gettext("Delete")}
+        </button>
+      </div>
+    </article>
+    """
+  end
+
+  attr :fence, :map, required: true
+  attr :on?, :boolean, required: true
+  attr :here?, :boolean, required: true
+  attr :rules, :list, required: true
+
+  defp area_state(assigns) do
+    ~H"""
+    <%= cond do %>
+      <% !@fence.enabled -> %>
+        <.pill tone="neutral" dot={false} class="h-6 px-2.5 text-[0.6875rem]">
+          {gettext("Disabled")}
+        </.pill>
+      <% !@here? -> %>
+        <.pill tone="neutral" dot={false} class="h-6 px-2.5 text-[0.6875rem]">
+          {gettext("Not on this map")}
+        </.pill>
+      <% @fence.activation == "always" -> %>
+        <.pill tone="live" class="h-6 px-2.5 text-[0.6875rem]">{gettext("Always on")}</.pill>
+      <% @on? -> %>
+        <.pill tone="live" class="h-6 px-2.5 text-[0.6875rem]">
+          {gettext("On until")}
+          <.local_time id={"fence-#{@fence.id}-until"} at={@fence.active_until} format="time" />
+        </.pill>
+      <% @rules == [] -> %>
+        <.pill tone="warning" dot={false} class="h-6 px-2.5 text-[0.6875rem]">
+          {gettext("No rule turns it on")}
+        </.pill>
+      <% true -> %>
+        <.pill tone="neutral" dot={false} class="h-6 px-2.5 text-[0.6875rem]">
+          {gettext("Waits for a rule")}
+        </.pill>
+    <% end %>
+    """
+  end
+
   attr :id, :string, required: true
-  attr :view, :map, required: true
+  attr :view, :map, default: nil
+
+  defp layer_picker(assigns) do
+    ~H"""
+    <form id={"#{@id}-controls"} phx-change="preview" class="flex flex-wrap items-center gap-2">
+      <label class="sr-only" for={"#{@id}-layer"}>{gettext("Map and mode")}</label>
+      <select
+        id={"#{@id}-layer"}
+        name="preview[layer]"
+        class="h-10 rounded-full border border-base-300 bg-secondary px-4 text-[0.8125rem] font-semibold"
+      >
+        <option :if={is_nil(@view)} value="">{gettext("Reading the current map...")}</option>
+        {Phoenix.HTML.Form.options_for_select(layer_options(), @view && @view.layer.id)}
+      </select>
+      <.pill :if={@view && @view.current?} id={"#{@id}-current"} tone="live" class="h-7">
+        {gettext("the server's map now")}
+      </.pill>
+      <button
+        :if={@view && @view.current && !@view.current?}
+        id={"#{@id}-follow"}
+        type="button"
+        phx-click="follow_live"
+        class="text-[0.8125rem] text-primary hover:underline"
+      >
+        {gettext("Show %{layer}, the map now", layer: Text.layer(@view.current))}
+      </button>
+    </form>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :view, :map, default: nil
   attr :team, :atom, required: true
   attr :tool, :any, default: nil
-  attr :live?, :boolean, required: true
-  attr :live, :map, default: nil
-  attr :json?, :boolean, default: false
+  attr :note, :atom, default: nil
 
-  defp map_panel(assigns) do
+  defp map_body(assigns) do
     ~H"""
-    <section id={@id} class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5">
-      <header class="flex flex-wrap items-center gap-2">
-        <h2 class="flex-1 font-display text-lg font-semibold">{gettext("Map")}</h2>
-        <.button
-          id={"#{@id}-live"}
-          type="button"
-          size="sm"
-          variant={if @live?, do: "solid", else: "outline"}
-          color={if @live?, do: "primary", else: "white"}
-          icon="hero-signal"
-          phx-click="live"
-          label={if @live?, do: gettext("Hide players"), else: gettext("Show players live")}
-        />
-      </header>
-
-      <form
-        id={"#{@id}-controls"}
-        phx-change="preview"
-        class="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-      >
-        <label class="flex flex-col gap-1.5">
-          <span class="text-xs text-muted">{gettext("Map and mode")}</span>
-          <select
-            name="preview[layer]"
-            class="h-10 rounded-xl border border-base-300 bg-base-100 px-3 text-sm"
-          >
-            {Phoenix.HTML.Form.options_for_select(layer_options(), @view.layer.id)}
-          </select>
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="text-xs text-muted">{gettext("Sectors counted for")}</span>
-          <select
-            name="preview[team]"
-            class="h-10 rounded-xl border border-base-300 bg-base-100 px-3 text-sm"
-          >
-            {Phoenix.HTML.Form.options_for_select(
-              [{gettext("Allies"), "allies"}, {gettext("Axis"), "axis"}],
-              to_string(@team)
-            )}
-          </select>
-        </label>
-      </form>
-
-      <div :if={@tool} class="flex flex-col gap-2">
-        <div class="flex flex-wrap gap-1" role="group" aria-label={gettext("Drawing tool")}>
-          <button
-            :for={{tool, label} <- tools()}
-            id={"#{@id}-tool-#{tool}"}
-            type="button"
-            phx-click="tool"
-            phx-value-tool={tool}
-            aria-pressed={to_string(tool == @tool)}
-            class={[
-              "rounded-full border px-3 py-1 text-[0.8125rem] transition-colors",
-              if(tool == @tool,
-                do: "border-base-content bg-base-content font-semibold text-base-100",
-                else: "border-base-300 text-subtle hover:text-base-content"
-              )
-            ]}
-          >
-            {label}
-          </button>
-        </div>
-        <p class="text-xs text-subtle">{tool_hint(@tool)}</p>
-      </div>
-      <p :if={@json?} class="text-xs text-subtle">
-        {gettext("The map shows the JSON; edit it on the right.")}
-      </p>
-
+    <p :if={@note} id={"#{@id}-note"} class="text-[0.8125rem] text-warning">
+      {layer_note(@note)}
+    </p>
+    <%= if @view do %>
       <.map_canvas
         id={"#{@id}-canvas"}
         layer={@view.layer}
@@ -1025,53 +1399,582 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         players={@view.players}
         tool={@tool}
       />
-
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-subtle">
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-2.5 rounded-sm bg-[#ef4444]/60"></span>{gettext("Keep out")}
-        </span>
-        <span class="inline-flex items-center gap-1.5">
-          <span class="size-2.5 rounded-sm bg-[#22c55e]/50"></span>{gettext("Stay inside")}
-        </span>
-        <span :if={@live?} class="inline-flex items-center gap-1.5">
-          <span class="size-2.5 rounded-full bg-[#60a5fa]"></span>{gettext("Allies")}
-        </span>
-        <span :if={@live?} class="inline-flex items-center gap-1.5">
-          <span class="size-2.5 rounded-full bg-[#fb7185]"></span>{gettext("Axis")}
-        </span>
-        <span :if={@live?} class="inline-flex items-center gap-1.5">
-          <span class="size-2.5 rounded-full border-2 border-[#facc15]"></span>{gettext(
-            "In a forbidden area"
-          )}
-        </span>
+    <% else %>
+      <div
+        id={"#{@id}-loading"}
+        class="flex aspect-square w-full items-center justify-center rounded-2xl bg-secondary text-sm text-subtle"
+      >
+        {gettext("Reading the map the server is on...")}
       </div>
+    <% end %>
+    """
+  end
 
-      <p :for={reason <- @view.reasons} class="text-sm text-warning">{reason_text(reason)}</p>
-      <p :if={not @view.drawn? and @tool == nil and not @json?} class="text-sm text-subtle">
-        {gettext("No area is on right now.")}
-      </p>
+  defp layer_note(:read_failed),
+    do: gettext("Could not read the server's map; pick the one to show.")
 
-      <div :if={@live?} id={"#{@id}-live-status"} class="text-sm text-subtle">
-        <%= cond do %>
-          <% is_nil(@live) -> %>
-            {gettext("Reading the players...")}
-          <% @live.error -> %>
-            <span class="text-error">
-              {gettext("Could not read the server: %{error}", error: @live.error)}
-            </span>
-          <% @view.other_layer -> %>
-            {gettext("The players are on %{layer}.", layer: @view.other_layer)}
-            <button type="button" phx-click="follow_live" class="text-primary hover:underline">
-              {gettext("Show that map")}
-            </button>
-          <% true -> %>
-            {gettext("%{players} players on the map; %{inside} in a forbidden area.",
-              players: length(@view.players),
-              inside: Enum.count(@view.players, & &1.prohibited?)
+  defp layer_note(:unknown_layer),
+    do: gettext("The server is on a map without geometry; pick the one to show.")
+
+  defp layer_note(_note), do: ""
+
+  attr :live?, :boolean, required: true
+
+  defp legend(assigns) do
+    ~H"""
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-subtle">
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-3 rounded-[3px] border-[1.5px] border-error bg-error/30"></span>{gettext(
+          "Keep out"
+        )}
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="size-3 rounded-[3px] border-[1.5px] border-allies bg-allies/25"></span>{gettext(
+          "Stay inside"
+        )}
+      </span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="inline-flex size-4 items-center justify-center rounded-full border border-allies text-[0.5625rem] font-bold text-allies">1</span>
+        <span class="inline-flex size-4 items-center justify-center rounded-full border border-axis text-[0.5625rem] font-bold text-axis">5</span>
+        {gettext("Sector, counted by the Allies and the Axis")}
+      </span>
+      <span :if={@live?} class="inline-flex items-center gap-1.5">
+        <span class="size-2.5 rounded-full bg-allies"></span>{gettext("Allies")}
+      </span>
+      <span :if={@live?} class="inline-flex items-center gap-1.5">
+        <span class="size-2.5 rounded-full bg-axis"></span>{gettext("Axis")}
+      </span>
+      <span :if={@live?} class="inline-flex items-center gap-1.5">
+        <span class="size-2.5 rounded-full border-2 border-warning"></span>{gettext(
+          "In a forbidden area"
+        )}
+      </span>
+    </div>
+    """
+  end
+
+  attr :view, :map, default: nil
+  attr :live?, :boolean, required: true
+  attr :live, :map, default: nil
+  attr :settings, :any, required: true
+
+  defp offenders(assigns) do
+    assigns =
+      assign(assigns,
+        inside:
+          if(assigns.view, do: Enum.filter(assigns.view.players, & &1.prohibited?), else: []),
+        seconds: div(@live_ms, 1_000)
+      )
+
+    ~H"""
+    <div id="geofence-map-live-status" class="flex min-w-0 flex-col gap-2.5">
+      <h2 class="font-display text-lg font-semibold">{gettext("In a forbidden area now")}</h2>
+      <%= cond do %>
+        <% not @live? -> %>
+          <p class="text-[0.8125rem] text-subtle">{gettext("Turn on the players to see who.")}</p>
+        <% is_nil(@live) -> %>
+          <p class="text-[0.8125rem] text-subtle">{gettext("Reading the players...")}</p>
+        <% @live.error -> %>
+          <p class="text-[0.8125rem] text-error">
+            {gettext("Could not read the server: %{error}", error: @live.error)}
+          </p>
+        <% @view && !@view.current? -> %>
+          <p class="text-[0.8125rem] text-subtle">
+            {gettext("The players show on the map the server is on.")}
+          </p>
+        <% @inside == [] -> %>
+          <p class="text-[0.8125rem] text-subtle">
+            {ngettext(
+              "Nobody, among %{count} player on the map.",
+              "Nobody, among %{count} players on the map.",
+              length(@view.players)
             )}
-        <% end %>
-      </div>
+          </p>
+        <% true -> %>
+          <article
+            :for={player <- @inside}
+            data-offender={player.name}
+            class="flex flex-col gap-1 rounded-2xl bg-secondary p-3"
+          >
+            <strong class={[
+              "truncate text-sm font-semibold",
+              if(player.team == :allies, do: "text-allies", else: "text-axis")
+            ]}>
+              {player.name}
+            </strong>
+            <span class="text-xs text-subtle">
+              <span class="font-mono">{Grid.cell_at(@view.layer, player.position)}</span>
+              · {player.area}
+            </span>
+          </article>
+      <% end %>
+      <span class="flex-1"></span>
+      <p class="text-xs text-muted">
+        {gettext(
+          "Read from CRCON every %{seconds} s while this page is open. Players on the spawn screen do not count.",
+          seconds: @seconds
+        )}
+      </p>
+    </div>
+    """
+  end
+
+  attr :form, :any, required: true
+  attr :simple?, :boolean, required: true
+  attr :maps, :list, required: true
+  attr :zone, :map, required: true
+  attr :boundary_json, :string, required: true
+  attr :layer, :any, required: true
+  attr :rules, :list, required: true
+  attr :server, :map, required: true
+  attr :settings, :any, required: true
+  attr :new?, :boolean, required: true
+
+  defp fence_form(assigns) do
+    changeset = assigns.form.source
+
+    assigns =
+      assign(assigns,
+        teams: Ecto.Changeset.get_field(changeset, :teams) || "both",
+        activation: Ecto.Changeset.get_field(changeset, :activation) || "rules",
+        action: Ecto.Changeset.get_field(changeset, :action) || "warn",
+        key: Ecto.Changeset.get_field(changeset, :key)
+      )
+
+    ~H"""
+    <section
+      id="geofence-form-card"
+      class="flex flex-col gap-4 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
+    >
+      <.form
+        for={@form}
+        id="geofence-form"
+        phx-change="validate"
+        phx-submit="save"
+        class="flex flex-col gap-4"
+      >
+        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_13rem]">
+          <.input field={@form[:name]} label={gettext("Name")} no_margin />
+          <.input
+            field={@form[:key]}
+            label={gettext("Name in rules")}
+            class="pc-text-input font-mono text-xs"
+            no_margin
+          />
+        </div>
+
+        <.step number={1} title={gettext("Where and who")}>
+          <div :if={@simple?} class="flex flex-wrap gap-x-4 gap-y-3">
+            <div class="flex flex-col gap-1.5">
+              <span class="text-xs text-muted">{gettext("The area")}</span>
+              <.segmented
+                name="fence[zone][mode]"
+                label={gettext("The area")}
+                value={@zone.mode}
+                options={[{gettext("Keep out"), "deny"}, {gettext("Stay inside"), "allow"}]}
+              />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-xs text-muted">{gettext("For")}</span>
+              <.segmented
+                name="fence[teams]"
+                label={gettext("For")}
+                value={@teams}
+                options={[
+                  {gettext("Both"), "both"},
+                  {gettext("Allies"), "allies"},
+                  {gettext("Axis"), "axis"}
+                ]}
+              />
+            </div>
+          </div>
+          <div :if={!@simple?} class="flex flex-col gap-1.5">
+            <span class="text-xs text-muted">{gettext("For")}</span>
+            <.segmented
+              name="fence[teams]"
+              label={gettext("For")}
+              value={@teams}
+              options={[
+                {gettext("Both"), "both"},
+                {gettext("Allies"), "allies"},
+                {gettext("Axis"), "axis"}
+              ]}
+            />
+          </div>
+
+          <div :if={@simple?} id="geofence-marked" class="flex flex-wrap items-center gap-1.5">
+            <span class="mr-1 text-xs text-muted">{gettext("Marked on the map")}</span>
+            <span
+              :if={@zone.sectors == [] and @zone.rects == [] and String.trim(@zone.cells) == ""}
+              class="text-xs text-subtle"
+            >
+              {gettext("nothing yet: use the tools on the map")}
+            </span>
+            <span
+              :for={sector <- @zone.sectors}
+              class="inline-flex h-7 items-center gap-1 rounded-full bg-primary/12 pr-1 pl-3 text-xs font-semibold text-primary"
+            >
+              {sector_chip(sector, @teams)}
+              <button
+                type="button"
+                phx-click="remove_sector"
+                phx-value-sector={sector}
+                class="rounded-full p-0.5 hover:bg-primary/20"
+                aria-label={gettext("Remove sector %{n}", n: sector)}
+              >
+                <.icon name="hero-x-mark" class="size-3.5" />
+              </button>
+            </span>
+            <span
+              :for={{rect, i} <- Enum.with_index(@zone.rects)}
+              class="inline-flex h-7 items-center gap-1 rounded-full bg-primary/12 pr-1 pl-3 text-xs font-semibold tabular-nums text-primary"
+            >
+              {rect_text(rect, @layer)}
+              <button
+                type="button"
+                phx-click="remove_rect"
+                phx-value-index={i}
+                class="rounded-full p-0.5 hover:bg-primary/20"
+                aria-label={gettext("Remove rectangle")}
+              >
+                <.icon name="hero-x-mark" class="size-3.5" />
+              </button>
+            </span>
+            <input type="hidden" name="fence[zone][sectors][]" value="" />
+            <input
+              :for={sector <- @zone.sectors}
+              type="hidden"
+              name="fence[zone][sectors][]"
+              value={sector}
+            />
+            <input type="hidden" name="fence[zone][rects]" value={Jason.encode!(@zone.rects)} />
+          </div>
+          <.input
+            :if={@simple?}
+            name="fence[zone][cells]"
+            value={@zone.cells}
+            label={gettext("Cells")}
+            help_text={gettext("Clicked on the map, or typed: E5, or E5.7 for a ninth (numpad).")}
+            no_margin
+          />
+
+          <div :if={@simple?} class="grid gap-3 sm:grid-cols-2">
+            <.input
+              name="fence[zone][game_mode]"
+              type="select"
+              value={@zone.game_mode}
+              label={gettext("Game mode")}
+              options={[
+                {gettext("Any"), ""},
+                {gettext("Warfare"), "warfare"},
+                {gettext("Offensive"), "offensive"},
+                {gettext("Skirmish"), "skirmish"}
+              ]}
+              no_margin
+            />
+            <details id="geofence-maps" class="group relative" data-keep-attrs="open">
+              <summary class="flex cursor-pointer list-none flex-col gap-1.5 [&::-webkit-details-marker]:hidden">
+                <span class="pc-label">{gettext("Maps")}</span>
+                <span class="flex h-11 items-center rounded-xl border border-base-300 bg-base-100 px-3 text-sm">
+                  <span class="flex-1 truncate">
+                    {if @zone.maps == [],
+                      do: gettext("All maps"),
+                      else: Enum.map_join(@zone.maps, ", ", &Text.map_name/1)}
+                  </span>
+                  <.icon
+                    name="hero-chevron-down"
+                    class="size-4 text-muted transition-transform group-open:rotate-180"
+                  />
+                </span>
+              </summary>
+              <div class="mt-1.5 grid max-h-60 grid-cols-2 gap-1 overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-2">
+                <input type="hidden" name="fence[zone][maps][]" value="" />
+                <label
+                  :for={{name, id} <- @maps}
+                  class="flex items-center gap-2 rounded-lg px-2 py-1 text-[0.8125rem] hover:bg-secondary"
+                >
+                  <input
+                    type="checkbox"
+                    name="fence[zone][maps][]"
+                    value={id}
+                    checked={id in @zone.maps}
+                  />
+                  {name}
+                </label>
+              </div>
+            </details>
+          </div>
+
+          <p :if={@simple?} class="text-xs text-subtle">
+            <button type="button" phx-click="as_json" class="text-primary hover:underline">
+              {gettext("Edit as JSON")}
+            </button>
+            {gettext("for several zones.")}
+          </p>
+
+          <.input
+            :if={!@simple?}
+            name="fence[boundary_json]"
+            type="textarea"
+            rows="12"
+            value={@boundary_json}
+            label={gettext("Boundary (JSON)")}
+            class="w-full rounded-xl border border-base-300 bg-base-100 p-3 font-mono text-xs"
+            no_margin
+          />
+          <p :for={error <- Keyword.get_values(@form.errors, :boundary)} class="text-sm text-error">
+            {translate_error(error)}
+          </p>
+        </.step>
+
+        <.step number={2} title={gettext("When it applies")}>
+          <div class="flex flex-col gap-2.5">
+            <label class={[
+              "flex cursor-pointer items-start gap-2 rounded-2xl border p-3 text-[0.8125rem]",
+              if(@activation == "always",
+                do: "border-primary/50 bg-primary/5 font-semibold",
+                else: "border-base-300 text-subtle"
+              )
+            ]}>
+              <input
+                type="radio"
+                name="fence[activation]"
+                value="always"
+                checked={@activation == "always"}
+                class="mt-0.5"
+              />
+              {gettext("Always")}
+            </label>
+            <div class={[
+              "flex flex-col gap-2 rounded-2xl border p-3",
+              if(@activation == "rules",
+                do: "border-primary/50 bg-primary/5",
+                else: "border-base-300"
+              )
+            ]}>
+              <label class={[
+                "flex cursor-pointer items-center gap-2 text-[0.8125rem]",
+                @activation == "rules" && "font-semibold"
+              ]}>
+                <input
+                  type="radio"
+                  name="fence[activation]"
+                  value="rules"
+                  checked={@activation == "rules"}
+                />
+                {gettext("While a rule keeps it on")}
+              </label>
+              <div :if={@activation == "rules"} id="geofence-form-rules" class="flex flex-col gap-1.5">
+                <div
+                  :for={rule <- @rules}
+                  class="flex items-center gap-2 rounded-xl bg-base-100 px-2.5 py-2 text-[0.8125rem]"
+                >
+                  <.icon name="hero-bolt" class="size-3.5 shrink-0 text-accent" />
+                  <.link
+                    navigate={~p"/rules/#{rule.id}"}
+                    class="min-w-0 flex-1 truncate font-semibold hover:underline"
+                  >
+                    {rule.name}
+                  </.link>
+                  <.rule_state rule={rule} />
+                </div>
+                <p :if={@rules == [] and not @new?} class="text-xs text-warning">
+                  {gettext("No rule of this server turns this area on yet.")}
+                </p>
+                <p :if={@new?} class="text-xs text-subtle">
+                  {gettext("Save the area, then make a rule turn it on by its name in rules.")}
+                </p>
+                <.link
+                  navigate={~p"/rules/new?#{[server_id: @server.id]}"}
+                  class="text-[0.8125rem] font-semibold text-primary hover:underline"
+                >
+                  {gettext("+ Create a rule that turns it on")}
+                </.link>
+              </div>
+            </div>
+          </div>
+        </.step>
+
+        <.step number={3} title={gettext("What happens")}>
+          <.segmented
+            name="fence[action]"
+            label={gettext("What happens")}
+            value={@action}
+            options={[
+              {gettext("Only record"), "observe"},
+              {gettext("Warn"), "warn"},
+              {gettext("Warn, then kill"), "punish"}
+            ]}
+          />
+          <p
+            :if={@action == "punish"}
+            class="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-subtle"
+          >
+            {gettext("Warn")}
+            <.sentence_number
+              field={@form[:warning_count]}
+              min="1"
+              max="10"
+              label={gettext("Warnings")}
+            />
+            {gettext("times within")}
+            <.sentence_number
+              field={@form[:grace_seconds]}
+              min="0"
+              max="600"
+              label={gettext("Seconds to leave")}
+            />
+            {gettext("s; if they stay, kill.")}
+          </p>
+          <p
+            :if={@action == "warn"}
+            class="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-subtle"
+          >
+            {gettext("Warn every")}
+            <.sentence_number
+              field={@form[:cooldown_seconds]}
+              min="5"
+              max="600"
+              label={gettext("Seconds between warnings")}
+            />
+            {gettext("s while they stay.")}
+          </p>
+          <.input
+            :if={@action != "observe"}
+            field={@form[:message]}
+            label={gettext("Warning the player sees")}
+            help_text={gettext("{area}, {seconds} and {cell} are filled in.")}
+            no_margin
+          />
+        </.step>
+
+        <details
+          id="geofence-more"
+          class="group rounded-2xl border border-base-300"
+          data-keep-attrs="open"
+        >
+          <summary class="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+            <span class="flex flex-1 flex-col gap-0.5">
+              <span class="text-[0.8125rem] font-semibold">{gettext("More options")}</span>
+              <span class="text-xs text-muted">
+                {gettext("Time between kills, kick, edge tolerance and who is exempt")}
+              </span>
+            </span>
+            <.icon
+              name="hero-chevron-down"
+              class="size-4 text-muted transition-transform group-open:rotate-180"
+            />
+          </summary>
+          <div class="grid gap-3 border-t border-base-300 p-4 sm:grid-cols-2">
+            <.input
+              :if={@action == "punish"}
+              field={@form[:cooldown_seconds]}
+              type="number"
+              min="5"
+              max="600"
+              label={gettext("Seconds between two kills")}
+              no_margin
+            />
+            <.input
+              field={@form[:kick_after]}
+              type="number"
+              min="1"
+              max="20"
+              label={gettext("Kick after this many kills (empty: never)")}
+              no_margin
+            />
+            <.input
+              field={@form[:reset_after_seconds]}
+              type="number"
+              min="5"
+              max="3600"
+              label={gettext("Seconds out of the area that clear the record")}
+              no_margin
+            />
+            <.input
+              field={@form[:tolerance_cm]}
+              type="number"
+              min="0"
+              max="5000"
+              label={gettext("Tolerance at the edges (cm)")}
+              no_margin
+            />
+            <fieldset class="grid gap-3 sm:col-span-2 sm:grid-cols-3">
+              <legend class="mb-1 text-xs text-muted">{gettext("Never applies to")}</legend>
+              <.input
+                name="fence[exemptions][exempt_vip]"
+                type="checkbox"
+                value={exemption(@form, :exempt_vip)}
+                label={gettext("VIPs")}
+                no_margin
+              />
+              <.input
+                name="fence[exemptions][exempt_flags]"
+                value={Enum.join(exemption(@form, :exempt_flags) || [], ", ")}
+                label={gettext("Players with these flags")}
+                no_margin
+              />
+              <.input
+                name="fence[exemptions][exempt_player_ids]"
+                value={Enum.join(exemption(@form, :exempt_player_ids) || [], ", ")}
+                label={gettext("These player ids")}
+                no_margin
+              />
+            </fieldset>
+          </div>
+        </details>
+
+        <p
+          :if={@settings.dry_run}
+          class="flex items-center gap-2 rounded-2xl bg-accent/13 px-3.5 py-2.5 text-xs text-accent"
+        >
+          <span class="size-[7px] shrink-0 rounded-full border-[1.5px] border-dashed border-current"></span>
+          {gettext("%{server} is in test mode: warnings and kills only go to the log.",
+            server: @server.name
+          )}
+        </p>
+      </.form>
     </section>
+    """
+  end
+
+  attr :number, :integer, required: true
+  attr :title, :string, required: true
+  slot :inner_block, required: true
+
+  defp step(assigns) do
+    ~H"""
+    <fieldset class="flex flex-col gap-3 border-t border-base-300 pt-4">
+      <legend class="contents">
+        <span class="flex items-center gap-2.5">
+          <span class="flex size-6 items-center justify-center rounded-full bg-secondary font-mono text-xs text-subtle">
+            {@number}
+          </span>
+          <span class="font-display text-[1.0625rem] font-semibold">{@title}</span>
+        </span>
+      </legend>
+      {render_slot(@inner_block)}
+    </fieldset>
+    """
+  end
+
+  attr :field, Phoenix.HTML.FormField, required: true
+  attr :label, :string, required: true
+  attr :min, :string, default: nil
+  attr :max, :string, default: nil
+
+  defp sentence_number(assigns) do
+    ~H"""
+    <input
+      type="number"
+      id={@field.id}
+      name={@field.name}
+      value={@field.value}
+      min={@min}
+      max={@max}
+      aria-label={@label}
+      class="h-8 w-16 rounded-[0.625rem] border border-base-300 bg-secondary text-center text-sm text-base-content"
+    />
     """
   end
 
@@ -1084,317 +1987,39 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     ]
   end
 
-  defp tool_hint("cell"), do: gettext("Click a cell to add it to the area or take it out.")
-  defp tool_hint("ninth"), do: gettext("Click to add or take out one ninth of a cell.")
+  defp tool_hint("cell", _teams),
+    do: gettext("Click a cell to add it to the area or take it out.")
 
-  defp tool_hint("sector"),
-    do: gettext("Click a sector to add it or take it out, counted for the side picked above.")
+  defp tool_hint("ninth", _teams), do: gettext("Click to add or take out one ninth of a cell.")
 
-  defp tool_hint("rect"),
+  defp tool_hint("sector", "allies"),
+    do: gettext("Click a sector to add it or take it out. Sectors count from the Allies' home.")
+
+  defp tool_hint("sector", "axis"),
+    do: gettext("Click a sector to add it or take it out. Sectors count from the Axis' home.")
+
+  defp tool_hint("sector", _both),
+    do:
+      gettext(
+        "Click a sector to add it or take it out. Each side counts from its own home: a click picks the Allies' number."
+      )
+
+  defp tool_hint("rect", _teams),
     do: gettext("Drag to draw a rectangle. Click inside one to remove it.")
 
+  defp sector_chip(sector, "both"), do: gettext("Sector %{n} of each side", n: sector)
+  defp sector_chip(sector, _team), do: gettext("Sector %{n}", n: sector)
+
   # A drawn rectangle by the cells of its corners, on the map shown.
-  defp rect_text([x0, y0, x1, y1], layer) do
+  defp rect_text([x0, y0, x1, y1], %{} = layer) do
     "#{Grid.cell_at(layer, {x0, y0}) || "?"} → #{Grid.cell_at(layer, {x1, y1}) || "?"}"
   end
 
-  defp rect_text(_rect, _layer), do: "?"
+  defp rect_text(_rect, _layer), do: gettext("rectangle")
 
-  attr :status, :map, default: nil
-  attr :settings, :any, required: true
-  attr :missing, :list, default: []
-
-  defp status_card(assigns) do
-    ~H"""
-    <section
-      id="geofence-status"
-      class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
-    >
-      <header class="flex flex-wrap items-center gap-2">
-        <h2 class="flex-1 font-display text-lg font-semibold">{gettext("Right now")}</h2>
-        <span
-          :if={@settings.dry_run}
-          id="geofence-test-mode"
-          class="rounded-full bg-warning/15 px-3 py-1 text-xs font-semibold text-warning"
-        >
-          {gettext("Test mode: nothing reaches the game")}
-        </span>
-        <span
-          :if={!@settings.dry_run}
-          class="rounded-full bg-error/15 px-3 py-1 text-xs font-semibold text-error"
-        >
-          {gettext("Live: warnings and kills reach the game")}
-        </span>
-      </header>
-      <p class="text-sm text-subtle">{status_text(@status)}</p>
-      <p
-        :if={@missing != []}
-        id="geofence-missing-permissions"
-        class="rounded-2xl bg-warning/13 px-4 py-3 text-sm text-warning"
-      >
-        {gettext("The server's CRCON key lacks what the areas need: %{permissions}.",
-          permissions: Enum.join(@missing, ", ")
-        )}
-      </p>
-    </section>
-    """
-  end
-
-  attr :form, :any, required: true
-  attr :simple?, :boolean, required: true
-  attr :maps, :list, required: true
-  attr :zone, :map, required: true
-  attr :boundary_json, :string, required: true
-  attr :layer, :any, required: true
-
-  defp fence_form(assigns) do
-    ~H"""
-    <section
-      id="geofence-form-card"
-      class="flex flex-col gap-4 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
-    >
-      <h2 class="font-display text-lg font-semibold">
-        {if @form.source.data.id, do: gettext("Edit area"), else: gettext("New area")}
-      </h2>
-      <.form
-        for={@form}
-        id="geofence-form"
-        phx-change="validate"
-        phx-submit="save"
-        class="grid gap-4 sm:grid-cols-2"
-      >
-        <.input field={@form[:name]} label={gettext("Name")} no_margin />
-        <.input
-          field={@form[:key]}
-          label={gettext("Key")}
-          help_text={gettext("What rules call it by, such as lastcap.")}
-          no_margin
-        />
-
-        <fieldset :if={@simple?} class="grid gap-4 sm:col-span-2 sm:grid-cols-2">
-          <.input
-            name="fence[zone][mode]"
-            type="select"
-            value={@zone.mode}
-            label={gettext("Players must")}
-            options={[
-              {gettext("keep out of the area"), "deny"},
-              {gettext("stay inside the area"), "allow"}
-            ]}
-            no_margin
-          />
-          <.input
-            name="fence[zone][game_mode]"
-            type="select"
-            value={@zone.game_mode}
-            label={gettext("Game mode")}
-            options={[
-              {gettext("Any"), ""},
-              {gettext("Warfare"), "warfare"},
-              {gettext("Offensive"), "offensive"},
-              {gettext("Skirmish"), "skirmish"}
-            ]}
-            no_margin
-          />
-          <div class="flex flex-col gap-1.5">
-            <span class="text-xs text-muted">
-              {gettext("Sectors, counted from each side's own (1 = its own, 5 = the enemy's last)")}
-            </span>
-            <div class="flex gap-3">
-              <label :for={n <- 1..5} class="flex items-center gap-1 text-sm">
-                <input
-                  type="checkbox"
-                  name="fence[zone][sectors][]"
-                  value={n}
-                  checked={to_string(n) in @zone.sectors}
-                /> {n}
-              </label>
-              <input type="hidden" name="fence[zone][sectors][]" value="" />
-            </div>
-          </div>
-          <input type="hidden" name="fence[zone][rects]" value={Jason.encode!(@zone.rects)} />
-          <.input
-            name="fence[zone][cells]"
-            value={@zone.cells}
-            label={gettext("Grid cells")}
-            help_text={gettext("Such as E5 or E5.7 (numpad), separated by commas.")}
-            no_margin
-          />
-          <label class="flex flex-col gap-1.5 sm:col-span-2">
-            <span class="text-xs text-muted">{gettext("Only on these maps (none selected: all)")}</span>
-            <select
-              name="fence[zone][maps][]"
-              multiple
-              size="5"
-              class="rounded-xl border border-base-300 bg-base-100 p-2 text-sm"
-            >
-              <option :for={{name, id} <- @maps} value={id} selected={id in @zone.maps}>
-                {name}
-              </option>
-            </select>
-          </label>
-          <div :if={@zone.rects != []} id="geofence-rects" class="flex flex-col gap-1.5 sm:col-span-2">
-            <span class="text-xs text-muted">{gettext("Drawn rectangles")}</span>
-            <div class="flex flex-wrap gap-1.5">
-              <span
-                :for={{rect, i} <- Enum.with_index(@zone.rects)}
-                class="inline-flex items-center gap-1 rounded-full bg-base-200 py-0.5 pr-1 pl-2.5 text-xs tabular-nums"
-              >
-                {rect_text(rect, @layer)}
-                <button
-                  type="button"
-                  phx-click="remove_rect"
-                  phx-value-index={i}
-                  class="rounded-full p-0.5 text-subtle hover:bg-base-300 hover:text-base-content"
-                  aria-label={gettext("Remove rectangle")}
-                >
-                  <.icon name="hero-x-mark" class="size-3.5" />
-                </button>
-              </span>
-            </div>
-          </div>
-          <p class="text-xs text-subtle sm:col-span-2">
-            <button type="button" phx-click="as_json" class="text-primary hover:underline">
-              {gettext("Edit as JSON")}
-            </button>
-            {gettext("for several zones.")}
-          </p>
-        </fieldset>
-
-        <.input
-          :if={!@simple?}
-          name="fence[boundary_json]"
-          type="textarea"
-          rows="12"
-          value={@boundary_json}
-          label={gettext("Boundary (JSON)")}
-          class="w-full rounded-xl border border-base-300 bg-base-100 p-3 font-mono text-xs sm:col-span-2"
-          no_margin
-        />
-        <p
-          :for={error <- Keyword.get_values(@form.errors, :boundary)}
-          class="text-sm text-error sm:col-span-2"
-        >
-          {translate_error(error)}
-        </p>
-
-        <.input
-          field={@form[:activation]}
-          type="select"
-          label={gettext("When it is on")}
-          options={[
-            {gettext("Only while a rule keeps it on"), "rules"},
-            {gettext("Always"), "always"}
-          ]}
-          no_margin
-        />
-        <.input
-          field={@form[:teams]}
-          type="select"
-          label={gettext("Applies to")}
-          options={[
-            {gettext("Both sides"), "both"},
-            {gettext("Allies only"), "allies"},
-            {gettext("Axis only"), "axis"}
-          ]}
-          no_margin
-        />
-        <.input
-          field={@form[:action]}
-          type="select"
-          label={gettext("What happens")}
-          options={[
-            {gettext("Only record"), "observe"},
-            {gettext("Warn"), "warn"},
-            {gettext("Warn, then kill"), "punish"}
-          ]}
-          no_margin
-        />
-        <.input
-          field={@form[:message]}
-          label={gettext("Warning")}
-          help_text={gettext("{area}, {seconds} and {cell} are filled in.")}
-          no_margin
-        />
-        <.input
-          field={@form[:grace_seconds]}
-          type="number"
-          min="0"
-          max="600"
-          label={gettext("Seconds to leave before the kill")}
-          no_margin
-        />
-        <.input
-          field={@form[:warning_count]}
-          type="number"
-          min="1"
-          max="10"
-          label={gettext("Warnings within that time")}
-          no_margin
-        />
-        <.input
-          field={@form[:cooldown_seconds]}
-          type="number"
-          min="5"
-          max="600"
-          label={gettext("Seconds between two kills (or warnings, when only warning)")}
-          no_margin
-        />
-        <.input
-          field={@form[:kick_after]}
-          type="number"
-          min="1"
-          max="20"
-          label={gettext("Kick after this many kills (empty: never)")}
-          no_margin
-        />
-        <.input
-          field={@form[:reset_after_seconds]}
-          type="number"
-          min="5"
-          max="3600"
-          label={gettext("Seconds out of the area that clear the record")}
-          no_margin
-        />
-        <.input
-          field={@form[:tolerance_cm]}
-          type="number"
-          min="0"
-          max="5000"
-          label={gettext("Tolerance at the edges (cm)")}
-          no_margin
-        />
-
-        <fieldset class="grid gap-3 sm:col-span-2 sm:grid-cols-3">
-          <legend class="mb-1 text-xs text-muted">{gettext("Never applies to")}</legend>
-          <.input
-            name="fence[exemptions][exempt_vip]"
-            type="checkbox"
-            value={exemption(@form, :exempt_vip)}
-            label={gettext("VIPs")}
-            no_margin
-          />
-          <.input
-            name="fence[exemptions][exempt_flags]"
-            value={Enum.join(exemption(@form, :exempt_flags) || [], ", ")}
-            label={gettext("Players with these flags")}
-            no_margin
-          />
-          <.input
-            name="fence[exemptions][exempt_player_ids]"
-            value={Enum.join(exemption(@form, :exempt_player_ids) || [], ", ")}
-            label={gettext("These player ids")}
-            no_margin
-          />
-        </fieldset>
-
-        <div class="flex justify-end gap-2 sm:col-span-2">
-          <.button type="button" variant="outline" phx-click="cancel" label={gettext("Cancel")} />
-          <.button type="submit" color="primary" label={gettext("Save")} />
-        </div>
-      </.form>
-    </section>
-    """
+  defp rules_for(rules_by_key, form) do
+    key = form.source |> Ecto.Changeset.get_field(:key) |> to_string() |> String.downcase()
+    Map.get(rules_by_key, key, [])
   end
 
   defp exemption(form, key) do
@@ -1413,71 +2038,16 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
 
   defp missing_permissions(_server), do: []
 
-  # ── Text ───────────────────────────────────────────────────────────────────
-
-  defp status_text(nil),
-    do: gettext("Not running: the server is off or the engine is disabled on this node.")
-
-  defp status_text(%{state: :starting}), do: gettext("Starting.")
-  defp status_text(%{state: :idle}), do: gettext("No area is on: positions are not being read.")
-
-  defp status_text(%{state: :error, error: error}),
-    do: gettext("Could not read the server: %{error}", error: error)
-
-  defp status_text(%{state: :watching, known_layer?: false} = status),
-    do:
-      gettext("The map %{layer} has no geometry: the areas cannot apply on it.",
-        layer: status.layer
-      )
-
-  defp status_text(%{state: :watching} = status),
-    do:
-      gettext(
-        "%{active} area(s) on, on %{layer}. %{players} players with a position; %{inside} in a forbidden area now.",
-        active: status.active,
-        layer: status.layer,
-        players: status.players,
-        inside: status.inside
-      )
-
-  defp status_text(_status), do: ""
-
-  defp activation_text(%Fence{enabled: false}, _now), do: gettext("Disabled")
-  defp activation_text(%Fence{activation: "always"}, _now), do: gettext("Always on")
-
-  defp activation_text(%Fence{} = fence, now) do
-    if Fence.active?(fence, now),
-      do:
-        gettext("On by a rule until %{time} UTC",
-          time: Calendar.strftime(fence.active_until, "%H:%M")
-        ),
-      else: gettext("Waits for a rule")
-  end
-
-  defp action_text(%Fence{action: "observe"}), do: gettext("only records")
-
-  defp action_text(%Fence{action: "warn", cooldown_seconds: s}),
-    do: gettext("warns every %{seconds}s", seconds: s)
-
-  defp action_text(%Fence{action: "punish", grace_seconds: 0}), do: gettext("kills at once")
-
-  defp action_text(%Fence{action: "punish", grace_seconds: s}),
-    do: gettext("warns, kills after %{seconds}s", seconds: s)
-
-  defp teams_text("allies"), do: gettext("allies")
-  defp teams_text("axis"), do: gettext("axis")
-  defp teams_text(_both), do: gettext("both sides")
-
-  defp kind_text("entered"), do: gettext("Entered")
-  defp kind_text("warned"), do: gettext("Warned")
-  defp kind_text("punished"), do: gettext("Killed")
-  defp kind_text("kicked"), do: gettext("Kicked")
-  defp kind_text("failed"), do: gettext("Failed")
+  defp kind_text("entered"), do: gettext("entered")
+  defp kind_text("warned"), do: gettext("was warned")
+  defp kind_text("punished"), do: gettext("was killed")
+  defp kind_text("kicked"), do: gettext("was kicked")
+  defp kind_text("failed"), do: gettext("failed")
   defp kind_text("activated"), do: gettext("Turned on")
   defp kind_text("deactivated"), do: gettext("Turned off")
   defp kind_text(other), do: other
 
   defp kind_tone(kind) when kind in ~w(punished kicked failed), do: "text-error"
   defp kind_tone("warned"), do: "text-warning"
-  defp kind_tone(_kind), do: nil
+  defp kind_tone(_kind), do: "text-subtle"
 end
