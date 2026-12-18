@@ -216,9 +216,14 @@ was:
 - a new player's rating moves faster, settling as their matches add up
 - kills and points do not count — only winning does
 
+When it predicts a match, each player one side has over the other at the
+warmup is worth 10 points to that side.
+
 It only learns from the matches that ended before the one it predicts, so
 unlike the *History* source it is never flattered by the result. Only in the
-simulator; the real decision keeps the balance rating.
+simulator; the real decision keeps the balance rating. In December 2026 it
+foresaw the winner at the warmup in about two thirds of the matches,
+slightly less often than the balance rating on CAV #1.
 
 *Players above 1000 count more (%)* replays the balance with that weight:
 the gaps, the trigger and the plans all use it, so the plans break the stars
