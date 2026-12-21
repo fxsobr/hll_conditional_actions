@@ -158,13 +158,54 @@ table the chances are read from.
 
 It takes the same settings as the real decision, the rest time included.
 
+*Teams read* picks which teams the rules read and the plans move:
+
+- **In the warmup, as the balance decides** (the default) — the players
+  there in the two minutes of preparation. The commander stays, as in the
+  real decision. Matches with fewer than 60 players kept from the warmup are
+  not judged; the page says how many were
+- **As the match finished** — how the simulator read them up to 0.9.6. By
+  the end many have left the side that was losing, so the matches look more
+  decided than anybody could know: on CAV #1's 30 days to 21 December 2026
+  the *Rating gap* rule read an 89% chance for the favourite this way and
+  77% on the warmup teams
+
+The previous match's dominant group is always read on how that match
+finished: that is known when the next warmup starts.
+
 Two sources of matches:
 
 - **History** — CRCON's matches with today's ratings. Months of data, but
   optimistic: the ratings already learned from those results.
 - **Measured live** — the plans the module recorded, with the ratings they
   had then (every plan keeps the roster it saw since 0.5.0). Honest, and
-  growing with every match.
+  growing with every match. The final score comes from CRCON's history: the
+  plan reads it as the match ends, often a moment before the last sector
+  counts, and one 5-0 in five was kept as 4-1
+
+### What do the fast stomps have in common?
+
+A 5-0 says little by itself: it is how a Warfare match ends whenever a side
+takes every sector before the clock, and on CAV #1 86% do. What players feel
+is a sweep in 30 minutes or less — about a third of the matches.
+
+The simulator compares the warmup of those with the other matches': the
+rating gap, the gap between each side's five best, the level gap, extra
+players on one side, players, officers, squads of three or more with no
+leader, sides with no commander, and players under level 50. The history has
+no roles or levels, so only *Measured live* shows them all. Below, how often
+each map played 15 times or more ends in a fast stomp.
+
+**Stands out** means the difference is bigger than comparing nine things at
+once turns up by chance (a rank test at 2.8 standard deviations); **Could be
+chance** means it is not. Only the warmup is compared: what happens later —
+the losing side emptying, its officers leaving — is often the result of the
+stomp, not its cause.
+
+On CAV #1's 459 matches in the 30 days to 21 December 2026, nothing about
+the teams stood out, the rating gap included. Two maps did: Mortain (62% fast
+stomps) and Kursk (15%). Evening the ratings changes who is likely to win;
+nothing here shows it makes for fewer stomps.
 
 ### Which measure predicts best?
 

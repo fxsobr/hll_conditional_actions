@@ -6,6 +6,7 @@ defmodule HllConditionalActionsWeb.BalanceLiveTest do
   import Req.Test, only: [set_req_test_to_shared: 1]
 
   alias HllConditionalActions.Balance
+  alias HllConditionalActions.Balance.Plan
   alias HllConditionalActions.Balance.PlayerRating
   alias HllConditionalActions.Repo
 
@@ -94,6 +95,47 @@ defmodule HllConditionalActionsWeb.BalanceLiveTest do
 
     render_async(view)
     assert has_element?(view, "#balance-simulator")
+  end
+
+  test "the simulator says what the fast stomps have in common", %{conn: conn} do
+    server = server_fixture(%{name: "EU #1"})
+    now = DateTime.utc_now(:second)
+
+    roster =
+      for team <- ["allies", "axis"], i <- 1..32 do
+        %{"id" => "#{team}-#{i}", "team" => team, "rating" => 1000, "level" => 80}
+        |> Map.merge(%{"name" => "p#{i}", "role" => "rifleman"})
+      end
+
+    for i <- 1..24 do
+      ended = DateTime.add(now, -i * 2, :hour)
+      # Half swept in 20 minutes, half in 60: nothing in the warmup tells.
+      minutes = if rem(i, 2) == 0, do: 20, else: 60
+
+      Repo.insert!(%Plan{
+        server_id: server.id,
+        map: "Foy",
+        status: "balanced",
+        started_at: DateTime.add(ended, -minutes, :minute),
+        ended_at: ended,
+        allied_score: 5,
+        axis_score: 0,
+        roster: roster,
+        end_roster: roster
+      })
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/balance?tab=simulator")
+    render_async(view)
+    view |> form("#simulator-form", sim: %{source: "live"}) |> render_change()
+    render_async(view)
+
+    assert has_element?(view, "#simulator-stomps", "50% were 5-0 in 30 minutes or less")
+    assert has_element?(view, "#sim-stomp-rating_gap", "Could be chance")
+    assert has_element?(view, "#simulator-stomps-maps", "Foy")
+    refute has_element?(view, "#simulator-read")
+    # The rules now read the warmup, with the side the map favours.
+    assert has_element?(view, "#sim-measure-warmup_map-0", "in use")
   end
 
   test "the simulator's settings are saved, and the tab opens on them", %{conn: conn} do

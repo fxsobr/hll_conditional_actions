@@ -876,6 +876,17 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
             no_margin
           />
           <.input
+            name="sim[teams]"
+            type="select"
+            value={@params["teams"]}
+            label={gettext("Teams read")}
+            options={[
+              {gettext("In the warmup, as the balance decides"), "warmup"},
+              {gettext("As the match finished (looks more decided)"), "end"}
+            ]}
+            no_margin
+          />
+          <.input
             name="sim[days]"
             type="select"
             value={@params["days"]}
@@ -1079,6 +1090,12 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
                 @sim.matches,
                 fast: @sim.fast
               )}
+              <span :if={@sim.read < @sim.matches} id="simulator-read">
+                {gettext(
+                  "The rules read %{count} of them: the others have no warmup teams kept with 60 players or more.",
+                  count: @sim.read
+                )}
+              </span>
             </p>
           </header>
 
@@ -1133,6 +1150,8 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
           </p>
         </section>
 
+        <.stomps_section :if={@sim.stomps.matches > 0} stomps={@sim.stomps} />
+
         <section
           :if={@sim.matches > 0}
           id="simulator-prediction"
@@ -1173,7 +1192,7 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
                   <td class="py-2.5 pr-3">
                     <span class="font-semibold">{measure_label(m)}</span>
                     <span
-                      :if={measure_in_use?(m, @sim.params["strong_weight"])}
+                      :if={measure_in_use?(m, @sim.params)}
                       class="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-[0.6875rem] text-primary"
                     >
                       {gettext("in use")}
@@ -1362,9 +1381,119 @@ defmodule HllConditionalActionsWeb.BalanceLive.Index do
   defp measure_label(%{kind: :impact_end}),
     do: gettext("Players' win impact, teams as they played (HLLRecords)")
 
-  defp measure_in_use?(%{kind: :mean}, 0), do: true
-  defp measure_in_use?(%{kind: :weight, value: w}, w), do: true
-  defp measure_in_use?(_measure, _weight), do: false
+  defp measure_in_use?(measure, %{"teams" => "end", "strong_weight" => weight}) do
+    case measure do
+      %{kind: :mean} -> weight == 0
+      %{kind: :weight, value: value} -> weight == value
+      _other -> false
+    end
+  end
+
+  defp measure_in_use?(%{kind: kind}, %{"strong_weight" => 0, "map_weight" => map}),
+    do: kind == if(map == 0, do: :warmup, else: :warmup_map)
+
+  defp measure_in_use?(_measure, _params), do: false
+
+  attr :stomps, :map, required: true
+
+  # What the fast stomps have in common, and that mostly nothing does.
+  defp stomps_section(assigns) do
+    ~H"""
+    <section
+      id="simulator-stomps"
+      class="flex flex-col gap-3 rounded-[1.75rem] bg-base-100 p-4 sm:p-5"
+    >
+      <header class="flex flex-col gap-1">
+        <h2 class="font-display text-lg font-semibold">
+          {gettext("What do the fast stomps have in common?")}
+        </h2>
+        <p class="text-sm text-subtle">
+          {gettext(
+            "%{swept} of these matches ended 5-0: that is how a match ends whenever a side takes every sector before the clock. What differs is how fast: %{fast} were 5-0 in 30 minutes or less. Below, the warmup of those against the others.",
+            swept: pct(@stomps.swept),
+            fast: pct(@stomps.fast_share)
+          )}
+        </p>
+      </header>
+
+      <div :if={@stomps.facts != []} class="overflow-x-auto">
+        <table id="simulator-stomps-facts" class="w-full min-w-[36rem] text-sm tabular-nums">
+          <thead class="text-left text-xs text-muted">
+            <tr>
+              <th class="py-2 pr-3 font-medium">{gettext("In the warmup, on average")}</th>
+              <th class="py-2 pr-3 font-medium">{gettext("Fast stomps")}</th>
+              <th class="py-2 pr-3 font-medium">{gettext("Other matches")}</th>
+              <th class="py-2 font-medium">{gettext("Difference")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              :for={fact <- @stomps.facts}
+              id={"sim-stomp-#{fact.key}"}
+              class="border-t border-base-300"
+            >
+              <td class="py-2.5 pr-3">{fact_label(fact.key)}</td>
+              <td class="py-2.5 pr-3">{decimal(fact.fast)}</td>
+              <td class="py-2.5 pr-3">{decimal(fact.others)}</td>
+              <td class="py-2.5"><.verdict clear?={fact.clear?} /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div :if={@stomps.maps != []} class="overflow-x-auto">
+        <table id="simulator-stomps-maps" class="w-full min-w-[36rem] text-sm tabular-nums">
+          <thead class="text-left text-xs text-muted">
+            <tr>
+              <th class="py-2 pr-3 font-medium">{gettext("Map")}</th>
+              <th class="py-2 pr-3 font-medium">{gettext("Matches")}</th>
+              <th class="py-2 pr-3 font-medium">{gettext("Ended 5-0")}</th>
+              <th class="py-2 pr-3 font-medium">{gettext("Fast stomps")}</th>
+              <th class="py-2 font-medium">{gettext("Against the other maps")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr :for={map <- @stomps.maps} class="border-t border-base-300">
+              <td class="py-2.5 pr-3">{map.map}</td>
+              <td class="py-2.5 pr-3">{map.matches}</td>
+              <td class="py-2.5 pr-3">{pct(map.swept)}</td>
+              <td class="py-2.5 pr-3">{pct(map.fast)}</td>
+              <td class="py-2.5"><.verdict clear?={map.clear?} /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="text-xs text-muted">
+        {gettext(
+          "\"Could be chance\" means the difference is no bigger than comparing this many things at once turns up by itself. Many players have not picked a role yet when the warmup is read, so officers, leaders and commanders are counted low in both columns."
+        )}
+      </p>
+    </section>
+    """
+  end
+
+  attr :clear?, :any, required: true
+
+  defp verdict(assigns) do
+    ~H"""
+    <span :if={@clear? == true} class="font-semibold">{gettext("Stands out")}</span>
+    <span :if={@clear? == false} class="text-muted">{gettext("Could be chance")}</span>
+    <span :if={is_nil(@clear?)} class="text-muted">{gettext("Too few matches")}</span>
+    """
+  end
+
+  defp fact_label(:rating_gap), do: gettext("Rating gap between the teams")
+  defp fact_label(:best_gap), do: gettext("Gap between each side's 5 best players")
+  defp fact_label(:level_gap), do: gettext("Gap between the teams' average level")
+  defp fact_label(:head_count_gap), do: gettext("Extra players on one side")
+  defp fact_label(:players), do: gettext("Players on both sides")
+  defp fact_label(:officers), do: gettext("Infantry officers, both sides")
+  defp fact_label(:no_leader), do: gettext("Squads of 3+ with no leader")
+  defp fact_label(:no_commander), do: gettext("Sides with no commander")
+  defp fact_label(:new_players), do: gettext("Players under level 50")
+
+  defp decimal(value), do: :erlang.float_to_binary(value / 1, decimals: 1)
 
   defp band_label(%{from: from, to: nil}), do: gettext("%{from}+ pts", from: from)
   defp band_label(%{from: from, to: to}), do: gettext("%{from}-%{to} pts", from: from, to: to - 1)
