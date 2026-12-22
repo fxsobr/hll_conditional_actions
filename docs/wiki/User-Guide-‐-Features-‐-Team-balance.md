@@ -179,9 +179,10 @@ Two sources of matches:
   optimistic: the ratings already learned from those results.
 - **Measured live** — the plans the module recorded, with the ratings they
   had then (every plan keeps the roster it saw since 0.5.0). Honest, and
-  growing with every match. The final score comes from CRCON's history: the
-  plan reads it as the match ends, often a moment before the last sector
-  counts, and one 5-0 in five was kept as 4-1
+  growing with every match. The final score comes from CRCON's history: up
+  to 0.9.6 a plan read it a moment before the last sector counted, and one
+  5-0 in five was kept as 4-1. Since 0.9.7 it is the one the `MATCH ENDED`
+  line tells
 
 ### What do the fast stomps have in common?
 

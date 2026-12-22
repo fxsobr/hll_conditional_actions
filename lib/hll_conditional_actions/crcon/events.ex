@@ -27,6 +27,9 @@ defmodule HllConditionalActions.Crcon.Events do
   # all-chat produces "CHAT[Allies]" with no scope segment.
   @chat_regex ~r/^CHAT\[(?<team>[^\]]+)\](?:\[(?<scope>[^\]]+)\])?$/
 
+  # "MATCH ENDED `FOY Warfare` ALLIED (5 - 0) AXIS"
+  @final_score_regex ~r/ALLIED \((\d+) - (\d+)\) AXIS/i
+
   @doc """
   Builds an `Event` from a raw CRCON log map.
 
@@ -80,6 +83,31 @@ defmodule HllConditionalActions.Crcon.Events do
   def classify("ADMIN" <> _rest), do: :admin_action
   def classify("TK" <> _rest), do: :admin_action
   def classify(_action), do: :unknown
+
+  @doc """
+  The final score a `MATCH ENDED` line tells, under the keys the game state
+  has it, so it can be merged over one; an empty map when the line does not
+  tell it. The game state read at that moment can still miss the last capture.
+
+      iex> alias HllConditionalActions.Crcon.Events
+      iex> line = "MATCH ENDED `FOY Warfare` ALLIED (5 - 0) AXIS"
+      iex> Events.final_score(Events.from_log(%{"action" => "MATCH ENDED", "message" => line}))
+      %{"allied_score" => 5, "axis_score" => 0}
+      iex> Events.final_score(Events.from_log(%{"action" => "MATCH ENDED"}))
+      %{}
+  """
+  @spec final_score(Event.t()) :: %{optional(String.t()) => non_neg_integer()}
+  def final_score(%Event{type: :match_end, message: message}) when is_binary(message) do
+    case Regex.run(@final_score_regex, message, capture: :all_but_first) do
+      [allied, axis] ->
+        %{"allied_score" => String.to_integer(allied), "axis_score" => String.to_integer(axis)}
+
+      nil ->
+        %{}
+    end
+  end
+
+  def final_score(%Event{}), do: %{}
 
   @doc """
   Expands an event into the per-player rule triggers it fires.

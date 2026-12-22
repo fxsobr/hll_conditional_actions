@@ -217,7 +217,7 @@ defmodule HllConditionalActions.Engine.Runner do
   # rules or not. It is read from a fresh snapshot, the match's final
   # numbers, and only once per match: CRCON can repeat the line.
   defp handle_event(%{type: :match_end} = event, state) do
-    state = state |> record_progression() |> close_balance()
+    state = state |> record_progression() |> close_balance(event)
     run_match_rules(event, state)
   end
 
@@ -305,9 +305,13 @@ defmodule HllConditionalActions.Engine.Runner do
 
   # The team balance keeps how the match that just ended went, from its
   # final numbers: what the next warmup's decision reads
-  # (`HllConditionalActions.Balance.close_match/3`).
-  defp close_balance(state) do
-    with_balance_snapshot(state, &HllConditionalActions.Balance.close_match/3)
+  # (`HllConditionalActions.Balance.close_match/3`). The score is the one the
+  # line tells: the game state can still be a capture behind, a 5-0 at 4-1.
+  defp close_balance(state, event) do
+    with_balance_snapshot(state, fn server, players, gamestate ->
+      gamestate = Map.merge(gamestate || %{}, Events.final_score(event))
+      HllConditionalActions.Balance.close_match(server, players, gamestate)
+    end)
   end
 
   # The balance may only act in the two minutes of preparation of a match.
