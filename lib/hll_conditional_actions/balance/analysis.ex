@@ -9,8 +9,16 @@ defmodule HllConditionalActions.Balance.Analysis do
     * `:history` - the matches read from CRCON (`Players.MatchStat`), with
       today's balance ratings. Months of data, but optimistic: the ratings
       have already learned from those very results.
-    * `:live` - the plans the module recorded at the end of each match, with
-      the ratings they had then (`Plan.roster`). Honest, and growing.
+    * `:live` - the plans the module recorded, with the ratings they had then
+      (`Plan.roster`). Honest, and growing. The score comes from CRCON's
+      history: the plan reads it as the match ends, often a moment before the
+      last sector counts, and keeps a 5-0 as 4-1.
+
+  The rules read and the plans move the players there in the warmup
+  (`teams`: `"warmup"`), as the balance would. Read on the teams as they
+  finished (`"end"`) the matches look more decided than anybody could know:
+  by then many have left the side that was losing. The previous match's
+  dominant group is always read on how that match finished.
 
   Five rules decide whether a match B gets a plan:
 
@@ -59,6 +67,7 @@ defmodule HllConditionalActions.Balance.Analysis do
   alias HllConditionalActions.Balance.Partner
   alias HllConditionalActions.Balance.Plan
   alias HllConditionalActions.Balance.Planner
+  alias HllConditionalActions.Balance.Stomps
   alias HllConditionalActions.Balance.WinImpact
   alias HllConditionalActions.Balance.WinRating
   alias HllConditionalActions.Players.MatchImport
@@ -87,6 +96,8 @@ defmodule HllConditionalActions.Balance.Analysis do
   @fast_minutes 30
   # A started at most this long after B ended to be "the match before".
   @link_seconds 600
+  # A plan and CRCON's record of a match end within seconds of each other.
+  @same_end_seconds 240
   # The log-odds of winning each point of season rating at the warmup is
   # worth, fit on CAV's 498 decided warmups of Nov-Dec 2026. It turns the
   # map's lean, learned on the win rating's scale, into season points.
@@ -95,6 +106,7 @@ defmodule HllConditionalActions.Balance.Analysis do
 
   @defaults %{
     "source" => "history",
+    "teams" => "warmup",
     "days" => 14,
     "trigger_gap" => 35,
     "max_moves" => 12,
@@ -134,6 +146,7 @@ defmodule HllConditionalActions.Balance.Analysis do
 
     %{
       "source" => if(params["source"] == "live", do: "live", else: "history"),
+      "teams" => if(params["teams"] == "end", do: "end", else: "warmup"),
       "days" => pick(params["days"], [7, 14, 30, 45], @defaults["days"]),
       "trigger_gap" => int(params["trigger_gap"], @defaults["trigger_gap"], 5, 200),
       "max_moves" => int(params["max_moves"], @defaults["max_moves"], 1, 30),
@@ -155,8 +168,9 @@ defmodule HllConditionalActions.Balance.Analysis do
 
   @doc """
   Replays the balance over the matches of some servers. Returns the matches
-  considered, the calibration of those matches, and one summary per rule
-  (`summarize/2`).
+  considered, the calibration of those matches, one summary per rule
+  (`summarize/2`) and what the fast stomps have in common
+  (`Balance.Stomps`).
   """
   @spec run([term()], map(), atom() | String.t()) :: map()
   def run(server_ids, params, game \\ :hll) do
@@ -190,25 +204,60 @@ defmodule HllConditionalActions.Balance.Analysis do
   def replay(matches, partners, params) do
     params = normalize(params)
     prediction = prediction(matches, params["trigger_gap"])
-    matches = weigh(matches, params["strong_weight"])
-    calibration = calibration(matches)
+    stomps = Stomps.report(matches)
+
+    matches =
+      matches
+      |> Enum.map(&Map.put(&1, :teams, read_teams(&1, params["teams"])))
+      |> weigh(params["strong_weight"])
+
+    calibration = calibration(Enum.reject(matches, &(&1.teams == [])))
 
     # In time order, so each rule's cooldown sees the moves it already made.
+    # A match whose teams were not read still is the one before the next.
     {judged, _moved_at} =
       matches
       |> link_previous(params)
-      |> Enum.sort_by(&(&1.started_at || &1.ended_at), DateTime)
+      |> Enum.reject(&(&1.teams == []))
+      |> Enum.sort_by(&(starts_at(&1) || &1.ended_at), DateTime)
       |> Enum.map_reduce(Map.new(@rules, &{&1, %{}}), &judge(&1, &2, partners, params))
 
     %{
       params: params,
       matches: length(matches),
+      read: length(judged),
       fast: Enum.count(matches, &fast?/1),
+      stomps: stomps,
       calibration: calibration,
       prediction: prediction,
       rules: Map.new(@rules, &{&1, summarize(judged, &1, calibration)})
     }
   end
+
+  # The players the rules read: those there in the warmup, or none when too
+  # few of them were read, or everyone as the match finished. The history
+  # has no squad for the warmup: it takes the one the player finished in.
+  defp read_teams(match, "end"), do: match.players
+
+  defp read_teams(match, "warmup") do
+    known = Map.new(match.players, &{&1.id, Map.take(&1, [:name, :squad])})
+
+    teams =
+      for p <- Map.get(match, :warmup) || [], is_number(p[:rating]) do
+        %{name: nil, squad: nil} |> Map.merge(Map.get(known, p.id, %{})) |> Map.merge(p)
+      end
+
+    if length(teams) >= @min_players and Enum.any?(teams, &(&1.team == :allies)) and
+         Enum.any?(teams, &(&1.team == :axis)),
+       do: teams,
+       else: []
+  end
+
+  defp teams(match), do: Map.get(match, :teams) || match.players
+
+  # A recorded plan was decided in the warmup; the history says when a match
+  # started.
+  defp starts_at(match), do: match.started_at || Map.get(match, :decided_at)
 
   # ── Measuring a team ───────────────────────────────────────────────────────
 
@@ -250,7 +299,7 @@ defmodule HllConditionalActions.Balance.Analysis do
 
   defp weigh(matches, weight) do
     Enum.map(matches, fn match ->
-      %{match | players: Enum.map(match.players, &%{&1 | rating: strength(&1.rating, weight)})}
+      %{match | teams: Enum.map(match.teams, &%{&1 | rating: strength(&1.rating, weight)})}
     end)
   end
 
@@ -373,14 +422,14 @@ defmodule HllConditionalActions.Balance.Analysis do
   @spec calibration([map()]) :: [map()]
   def calibration(matches) do
     for {from, to} <- @buckets do
-      in_band = Enum.filter(matches, &in_band?(abs(gap(&1.players)), from, to))
+      in_band = Enum.filter(matches, &in_band?(abs(gap(teams(&1))), from, to))
       decided = Enum.filter(in_band, &(&1.winner != nil))
 
       %{
         from: from,
         to: to,
         matches: length(in_band),
-        favourite_won: share(decided, &(favourite(&1.players) == &1.winner)),
+        favourite_won: share(decided, &(favourite(teams(&1)) == &1.winner)),
         fast: share(Enum.filter(in_band, &(&1.minutes != nil)), &fast?/1)
       }
     end
@@ -440,17 +489,17 @@ defmodule HllConditionalActions.Balance.Analysis do
   defp follows?(nil, _match), do: false
 
   defp follows?(previous, match) do
-    start = match.started_at || match.ended_at
+    start = starts_at(match) || match.ended_at
     seconds = DateTime.diff(start, previous.ended_at)
-    seconds >= -60 and seconds <= @link_seconds + if(match.started_at, do: 0, else: 3 * 3600)
+    seconds >= -60 and seconds <= @link_seconds + if(starts_at(match), do: 0, else: 3 * 3600)
   end
 
   # `moved_at` holds, per rule, when each player was last moved by it.
   defp judge(match, moved_at, partners, params) do
     lean = map_points(match, params["map_weight"])
-    gap = gap(match.players) + lean
+    gap = gap(teams(match)) + lean
     stack = match.stack
-    at = match.started_at || match.ended_at
+    at = starts_at(match) || match.ended_at
     cooldown = params["cooldown_hours"] * 3600
 
     fired =
@@ -507,7 +556,7 @@ defmodule HllConditionalActions.Balance.Analysis do
     with winner when winner in [:allies, :axis] <- previous.winner,
          true <- dominant?(previous, winner, params) do
       winners = for p <- previous.players, p.team == winner, into: MapSet.new(), do: p.id
-      here = Enum.filter(match.players, &MapSet.member?(winners, &1.id))
+      here = Enum.filter(teams(match), &MapSet.member?(winners, &1.id))
       by_side = Enum.frequencies_by(here, & &1.team)
       {side, count} = Enum.max_by(by_side, &elem(&1, 1), fn -> {nil, 0} end)
 
@@ -544,7 +593,7 @@ defmodule HllConditionalActions.Balance.Analysis do
     bonus = params["stack_bonus"]
 
     players =
-      Enum.map(match.players, fn p ->
+      Enum.map(teams(match), fn p ->
         boost = if stack && MapSet.member?(stack.ids, p.id), do: bonus, else: 0
 
         %{
@@ -553,7 +602,7 @@ defmodule HllConditionalActions.Balance.Analysis do
           team: p.team,
           squad: p.squad,
           rating: p.rating + boost,
-          movable?: not MapSet.member?(resting, p.id)
+          movable?: Map.get(p, :movable?, true) and not MapSet.member?(resting, p.id)
         }
       end)
 
@@ -568,12 +617,12 @@ defmodule HllConditionalActions.Balance.Analysis do
     moved = result.moves |> Enum.flat_map(& &1.players) |> MapSet.new(& &1.id)
 
     after_players =
-      Enum.map(match.players, fn p ->
+      Enum.map(teams(match), fn p ->
         if MapSet.member?(moved, p.id), do: %{p | team: other(p.team)}, else: p
       end)
 
     %{
-      moved: Enum.filter(match.players, &MapSet.member?(moved, &1.id)),
+      moved: Enum.filter(teams(match), &MapSet.member?(moved, &1.id)),
       gap_after: abs(gap(after_players) + lean),
       stack_left:
         if(stack,
@@ -701,44 +750,89 @@ defmodule HllConditionalActions.Balance.Analysis do
   def live_matches(server_ids, days) do
     since = DateTime.add(DateTime.utc_now(), -days, :day)
 
+    records = crcon_records(server_ids, since)
+
     Plan
     |> where([p], p.server_id in ^server_ids and p.ended_at > ^since)
     |> where([p], fragment("cardinality(?) > 0 OR cardinality(?) > 0", p.roster, p.end_roster))
     |> Repo.all()
-    |> Enum.map(fn plan ->
-      %{
-        server_id: plan.server_id,
-        id: plan.id,
-        map: plan.map,
-        mode: "warfare",
-        started_at: nil,
-        ended_at: plan.ended_at,
-        decided_at: plan.started_at,
-        warmup: warmup_roster(plan.roster),
-        minutes: minutes(plan),
-        margin: margin(plan.allied_score, plan.axis_score),
-        winner: winner(plan.allied_score, plan.axis_score),
-        players:
-          Enum.map(if(plan.end_roster != [], do: plan.end_roster, else: plan.roster), fn p ->
-            %{
-              id: p["id"],
-              name: p["name"],
-              team: team(p["team"]),
-              squad: squad(p["squad"]),
-              rating: p["rating"] || 1000,
-              kills: p["kills"] || 0,
-              points: p["points"] || 0
-            }
-          end)
-      }
-    end)
+    |> Enum.map(&live_match(&1, crcon_record(&1, records)))
     |> Enum.filter(&usable?/1)
+  end
+
+  # `id` is the match's own in CRCON, which its timeline is kept under - a
+  # plan's id would name some other match.
+  defp live_match(plan, record) do
+    %{allied_score: allied, axis_score: axis} = record || plan
+
+    %{
+      server_id: plan.server_id,
+      id: if(record, do: record.match_id, else: "plan-#{plan.id}"),
+      map: plan.map,
+      mode: "warfare",
+      started_at: nil,
+      ended_at: plan.ended_at,
+      decided_at: plan.started_at,
+      # A plan that only saw the end has that roster, not a warmup's.
+      warmup: if(plan.started_at, do: warmup_roster(plan.roster), else: []),
+      minutes: minutes(plan),
+      margin: margin(allied, axis),
+      winner: winner(allied, axis),
+      players:
+        Enum.map(
+          if(plan.end_roster != [], do: plan.end_roster, else: plan.roster),
+          &live_player/1
+        )
+    }
+  end
+
+  defp live_player(p) do
+    %{
+      id: p["id"],
+      name: p["name"],
+      team: team(p["team"]),
+      squad: squad(p["squad"]),
+      rating: p["rating"] || 1000,
+      kills: p["kills"] || 0,
+      points: p["points"] || 0
+    }
+  end
+
+  # CRCON's record of the matches, by server: which match each plan was and
+  # how it really ended.
+  defp crcon_records(server_ids, since) do
+    since = DateTime.add(since, -@same_end_seconds, :second)
+
+    MatchImport
+    |> where([i], i.server_id in ^server_ids and i.ended_at > ^since)
+    |> where([i], not is_nil(i.allied_score) and not is_nil(i.axis_score))
+    |> select([i], map(i, [:server_id, :match_id, :ended_at, :allied_score, :axis_score]))
+    |> Repo.all()
+    |> Enum.group_by(& &1.server_id)
+  end
+
+  defp crcon_record(plan, records) do
+    away = &abs(DateTime.diff(&1.ended_at, plan.ended_at))
+
+    records
+    |> Map.get(plan.server_id, [])
+    |> Enum.filter(&(away.(&1) <= @same_end_seconds))
+    |> Enum.min_by(away, fn -> nil end)
   end
 
   # The players a plan read in the warmup, with the ratings they had then.
   defp warmup_roster(roster) do
     for p <- roster || [], side = team(p["team"]), side != nil, is_binary(p["id"]) do
-      %{id: p["id"], team: side, rating: p["rating"] || 1000}
+      %{
+        id: p["id"],
+        name: p["name"],
+        team: side,
+        squad: squad(p["squad"]),
+        rating: p["rating"] || 1000,
+        role: p["role"],
+        level: p["level"],
+        movable?: p["movable"] != false
+      }
     end
   end
 

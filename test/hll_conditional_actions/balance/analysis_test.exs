@@ -5,6 +5,7 @@ defmodule HllConditionalActions.Balance.AnalysisTest do
 
   alias HllConditionalActions.Balance
   alias HllConditionalActions.Balance.Analysis
+  alias HllConditionalActions.Balance.Plan
   alias HllConditionalActions.Balance.PlayerRating
   alias HllConditionalActions.Players.MatchImport
   alias HllConditionalActions.Players.MatchStat
@@ -43,7 +44,9 @@ defmodule HllConditionalActions.Balance.AnalysisTest do
       ended_at: DateTime.add(@t0, start_minute + length, :minute),
       minutes: length,
       winner: winner,
-      players: players
+      players: players,
+      # The same teams all along, unless a test says otherwise.
+      warmup: players
     }
   end
 
@@ -236,6 +239,104 @@ defmodule HllConditionalActions.Balance.AnalysisTest do
     # 16 strong allies: 100 points apart; 4: 25.
     assert result.rules.big_gap.fired == 1
     assert result.rules.gap.fired == 1
+  end
+
+  test "the rules read the warmup's teams, or the ones that finished when asked" do
+    # Even in the warmup; the losers' best had left by the end.
+    left = match("1", 0, 25, :allies, players(16, 0)) |> Map.put(:warmup, players(4, 4))
+
+    warmup = Analysis.replay([left], MapSet.new(), %{})
+    assert warmup.params["teams"] == "warmup"
+    assert warmup.rules.gap.fired == 0
+    assert %{matches: 1} = Enum.find(warmup.calibration, &(&1.from == 0))
+
+    ended = Analysis.replay([left], MapSet.new(), %{"teams" => "end"})
+    assert ended.rules.gap.fired == 1
+    assert %{matches: 1} = Enum.find(ended.calibration, &(&1.from == 70))
+  end
+
+  test "a match with no warmup teams is not judged, but is the one before the next" do
+    swapped =
+      for i <- 1..32, into: %{} do
+        {{:axis, i}, "allies-#{i}"}
+      end
+      |> Map.merge(for i <- 1..32, into: %{}, do: {{:allies, i}, "axis-#{i}"})
+
+    unread = match("1", 0, 40, :allies, players(16, 0, kills: {20, 10})) |> Map.put(:warmup, [])
+
+    result =
+      Analysis.replay(
+        [unread, match("2", 45, 40, :axis, players(0, 0, ids: swapped))],
+        MapSet.new(),
+        %{}
+      )
+
+    assert {result.matches, result.read} == {2, 1}
+    assert result.rules.gap.fired == 0
+    assert result.rules.previous.fired == 1
+  end
+
+  test "a player who must not move stays, whatever the plan" do
+    fixed = Enum.map(players(16, 0), &Map.put(&1, :movable?, false))
+    matches = [match("1", 0, 25, :allies, fixed)]
+
+    assert %{fired: 1, moved: 0} = Analysis.replay(matches, MapSet.new(), %{}).rules.gap
+  end
+
+  test "a recorded plan takes its match's id and final score from CRCON" do
+    server = server_fixture()
+    ended = DateTime.add(DateTime.utc_now(:second), -1, :day)
+
+    roster =
+      for p <- players(4, 0) do
+        %{"id" => p.id, "name" => p.name, "team" => to_string(p.team), "rating" => p.rating}
+        |> Map.merge(%{
+          "squad" => p.squad,
+          "role" => "officer",
+          "level" => 90,
+          "movable" => false
+        })
+      end
+
+    plan = %Plan{
+      server_id: server.id,
+      map: "Foy",
+      status: "balanced",
+      started_at: DateTime.add(ended, -20, :minute),
+      ended_at: ended,
+      # Read a moment before the last sector counted.
+      allied_score: 4,
+      axis_score: 1,
+      roster: roster,
+      end_roster: roster
+    }
+
+    Repo.insert!(plan)
+
+    Repo.insert!(%{
+      plan
+      | started_at: nil,
+        ended_at: DateTime.add(ended, 2, :hour),
+        status: "measured"
+    })
+
+    Repo.insert!(%MatchImport{
+      server_id: server.id,
+      match_id: "3889",
+      ended_at: DateTime.add(ended, -1, :second),
+      allied_score: 5,
+      axis_score: 0
+    })
+
+    assert [seen, end_only] =
+             Analysis.live_matches([server.id], 14) |> Enum.sort_by(& &1.ended_at, DateTime)
+
+    assert %{id: "3889", margin: 5, winner: :allies} = seen
+    assert [%{role: "officer", level: 90, movable?: false, squad: "s0"} | _] = seen.warmup
+
+    # No record of it: its own score, an id no timeline has, and its only
+    # roster is the end's.
+    assert %{id: "plan-" <> _, margin: 3, warmup: []} = end_only
   end
 
   test "calibration counts how often the stronger side won" do

@@ -3,6 +3,7 @@ defmodule HllConditionalActions.Engine.RunnerProgressionTest do
 
   import HllConditionalActions.Fixtures
 
+  alias HllConditionalActions.Balance.Plan
   alias HllConditionalActions.Crcon.Events
   alias HllConditionalActions.Engine.Runner
   alias HllConditionalActions.Progression.PlayerTotal
@@ -62,6 +63,43 @@ defmodule HllConditionalActions.Engine.RunnerProgressionTest do
     _ = :sys.get_state(pid)
 
     assert %PlayerTotal{matches: 1} = Repo.get_by(PlayerTotal, player_id: "76561190000000001")
+  end
+
+  # The game state is read as the match ends and can miss the last capture.
+  describe "the team balance keeps the score" do
+    setup do
+      players =
+        for {team, n} <- [{"allies", 1}, {"allies", 2}, {"axis", 3}, {"axis", 4}], into: %{} do
+          id = "7656119000000000#{n}"
+          {id, player(%{"player_id" => id, "team" => team})}
+        end
+
+      Req.Test.stub(HllConditionalActions.Crcon, fn conn ->
+        result =
+          case conn.request_path do
+            "/api/get_detailed_players" -> %{"players" => players, "fail_count" => 0}
+            "/api/get_gamestate" -> gamestate(%{"allied_score" => 4, "axis_score" => 1})
+            _action -> true
+          end
+
+        Req.Test.json(conn, %{"result" => result, "failed" => false, "error" => nil})
+      end)
+    end
+
+    test "that MATCH ENDED tells", %{server: server, runner: pid} do
+      line = "MATCH ENDED `FOY Warfare` ALLIED (5 - 0) AXIS"
+      send(pid, {:crcon_event, event(server, "MATCH ENDED", %{"message" => line})})
+      _ = :sys.get_state(pid)
+
+      assert %Plan{allied_score: 5, axis_score: 0} = Repo.get_by(Plan, server_id: server.id)
+    end
+
+    test "of the game state when the line tells none", %{server: server, runner: pid} do
+      send(pid, {:crcon_event, event(server, "MATCH ENDED", %{"message" => "MATCH ENDED"})})
+      _ = :sys.get_state(pid)
+
+      assert %Plan{allied_score: 4, axis_score: 1} = Repo.get_by(Plan, server_id: server.id)
+    end
   end
 
   # A connect nobody listens for once replaced the runner's state with the
