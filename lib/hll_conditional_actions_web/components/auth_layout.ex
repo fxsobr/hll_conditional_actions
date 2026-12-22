@@ -166,7 +166,7 @@ defmodule HllConditionalActionsWeb.AuthLayout do
   defp alt(map, :dusk), do: gettext("%{map} at dusk", map: map)
   defp alt(map, :day), do: gettext("%{map} during the day", map: map)
 
-  # `mix.exs` says "0.9.6"; a Docker build stamps "v0.9.6-3-gabc123".
+  # `mix.exs` says "0.9.7"; a Docker build stamps "v0.9.7-3-gabc123".
   defp version do
     case Updates.current_version() do
       "v" <> _rest = version -> version
