@@ -10,6 +10,14 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Text do
   alias HllConditionalActions.Geofence.Maps
   alias HllConditionalActions.Geofences.Fence
 
+  @doc "Why the maps show no players (`Geofences.show_players?/0`)."
+  @spec players_hidden() :: String.t()
+  def players_hidden do
+    gettext(
+      "Where the players are is not shown, so that nobody passes it on during a match. The areas keep being watched. Whoever runs the app can turn it on with SHOW_PLAYERS_ON_MAP."
+    )
+  end
+
   @doc "Who must keep out or stay inside what, as one sentence."
   @spec rule(Fence.t()) :: String.t()
   def rule(%Fence{boundary: boundary, teams: teams} = fence) do

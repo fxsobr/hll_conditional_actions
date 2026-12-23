@@ -11,6 +11,9 @@ defmodule HllConditionalActionsWeb.ReplayLive do
   stretch, `at` the stretch around a moment, and `player` follows one
   player with their trail of the last two minutes. The map area events of
   the stretch are listed, and marked on the map as they happen.
+
+  The match being played is left out while the players are not to be shown
+  (`Geofences.show_players?/0`): it would tell where they are, a minute late.
   """
 
   use HllConditionalActionsWeb, :live_view
@@ -44,7 +47,7 @@ defmodule HllConditionalActionsWeb.ReplayLive do
          socket
          |> assign(:page_title, gettext("Replay"))
          |> assign(:server, server)
-         |> assign(:sessions, Geofences.replay_sessions(server.id))
+         |> assign_sessions()
          |> assign(:recording?, Geofences.get_settings(server.id).record_replay)
          |> assign(replay: nil, events: [], key: nil, loading?: false, missing?: false)
          |> assign(t: nil, playing?: false, speed: 10, follow: nil, labels?: false, query: "")}
@@ -62,6 +65,16 @@ defmodule HllConditionalActionsWeb.ReplayLive do
       {from, to, at} ->
         load(socket, from, to, at)
     end
+  end
+
+  # Read again as a stretch opens: a match may have ended, or begun, since.
+  defp assign_sessions(socket) do
+    sessions = Geofences.replay_sessions(socket.assigns.server.id)
+
+    assign(socket,
+      sessions: Geofences.watchable_sessions(sessions),
+      hidden_since: Geofences.hidden_since(sessions)
+    )
   end
 
   defp blank(""), do: nil
@@ -107,8 +120,10 @@ defmodule HllConditionalActionsWeb.ReplayLive do
   end
 
   defp load(socket, from, to, at) do
+    socket = assign_sessions(socket)
     server_id = socket.assigns.server.id
     {first, last} = {DateTime.from_unix!(from), DateTime.from_unix!(to)}
+    last = visible_until(last, socket.assigns.hidden_since)
 
     {:noreply,
      socket
@@ -118,6 +133,12 @@ defmodule HllConditionalActionsWeb.ReplayLive do
         Geofences.events_between(server_id, first, last), at}
      end)}
   end
+
+  # A stretch asked for by its address ends before what is not shown.
+  defp visible_until(last, nil), do: last
+
+  defp visible_until(last, hidden_since),
+    do: Enum.min([last, DateTime.add(hidden_since, -1)], DateTime)
 
   @impl Phoenix.LiveView
   def handle_async(:load, {:ok, {nil, _events, _at}}, socket),
@@ -343,6 +364,14 @@ defmodule HllConditionalActionsWeb.ReplayLive do
         {gettext(
           "Recording is off on this server: turn on \"Record the matches to replay them on the map\" in the map areas settings."
         )}
+      </p>
+
+      <p
+        :if={@hidden_since}
+        id="replay-in-progress"
+        class="rounded-2xl bg-secondary px-4 py-3 text-sm text-subtle"
+      >
+        {gettext("The match being played can be replayed once it ends.")}
       </p>
 
       <p

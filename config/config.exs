@@ -20,6 +20,11 @@ config :petal_components,
 # How long the engine keeps rule execution history, and how often it prunes.
 config :hll_conditional_actions, :execution_retention_days, 30
 
+# Whether the maps show where the players are during a match
+# (`HllConditionalActions.Geofences.show_players?/0`). Off: an admin who is
+# playing could pass the other side's positions on.
+config :hll_conditional_actions, :show_players_on_map, false
+
 # Background jobs, backed by the same Postgres database.
 #
 #   * `actions` - deliveries that may safely be retried (Discord webhooks) and

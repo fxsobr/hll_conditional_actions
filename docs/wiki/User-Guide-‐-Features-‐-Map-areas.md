@@ -18,6 +18,7 @@
 - [Ready-made areas](#ready-made-areas)
 - [Repeat offenders](#repeat-offenders)
 - [Discord notices](#discord-notices)
+- [Who can see the players](#who-can-see-the-players)
 - [Live map, heat map and trails](#live-map-heat-map-and-trails)
 - [Replaying a match](#replaying-a-match)
 - [Turning an area on from a rule](#turning-an-area-on-from-a-rule)
@@ -231,7 +232,33 @@ In the module settings, pick a Discord webhook to be told of kills, kicks
 and bans, with the area, the player and the cell. **Also the ones of test
 mode** sends the simulated ones too, marked *test mode*.
 
+## Who can see the players
+
+An admin who is playing could look at the map and tell their team where the
+other side is. So **the maps do not show the players unless the server's
+`.env` says so**:
+
+```
+SHOW_PLAYERS_ON_MAP=true
+```
+
+then `docker compose up -d app`. It is for the whole app, every server and
+every admin. While it is `false`, the default:
+
+- the live map and the map of this page show the areas, not the players, and
+  no garrisons or outposts; the live map keeps the list of squads
+- *In a forbidden area now* and the event log tell who and in which area,
+  without the grid cell
+- a player's page has no trail
+- the match being played cannot be replayed until it ends
+
+The areas are watched and enforced either way, and the matches recorded.
+Discord notices about the areas still tell the grid cell: mind who reads
+that channel.
+
 ## Live map, heat map and trails
+
+What shows the players needs [`SHOW_PLAYERS_ON_MAP`](#who-can-see-the-players).
 
 - **Live map** (button on the page, and a tab under Rules) shows every
   player on the map, read every 3 seconds, with the areas that are on.

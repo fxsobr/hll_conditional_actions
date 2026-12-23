@@ -53,6 +53,7 @@ services:
       DATABASE_NAME: ${DEV_POSTGRES_DB:-hll_conditional_actions_dev}
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-en}
       ENGINE_ENABLED: ${ENGINE_ENABLED:-true}
+      SHOW_PLAYERS_ON_MAP: ${SHOW_PLAYERS_ON_MAP:-false}
       # Binding to every interface is what makes the port reachable from the
       # host; outside Docker the dev server stays on loopback.
       DEV_BIND_ALL: "true"

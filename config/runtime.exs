@@ -39,6 +39,12 @@ if config_env() != :test do
          :engine_enabled,
          System.get_env("ENGINE_ENABLED", "true") not in ~w(false 0 no)
 
+  # Whether the maps show where the players are during a match. Off unless
+  # asked for: it can be abused by an admin who is playing.
+  config :hll_conditional_actions,
+         :show_players_on_map,
+         System.get_env("SHOW_PLAYERS_ON_MAP", "false") in ~w(true 1 yes)
+
   config :hll_conditional_actions,
          :execution_retention_days,
          String.to_integer(System.get_env("EXECUTION_RETENTION_DAYS", "30"))

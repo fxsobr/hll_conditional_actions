@@ -7,6 +7,10 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
   The players are listed by side and squad, with their role; a click on
   one, on the map or in the list, opens their page. The map areas that are
   on are drawn too.
+
+  With `SHOW_PLAYERS_ON_MAP` off (`Geofences.show_players?/0`, the default)
+  the map has only the areas: no players, garrisons or outposts, and the
+  list does not tell who is on the spawn screen.
   """
 
   use HllConditionalActionsWeb, :live_view
@@ -43,6 +47,7 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
          |> assign(:page_title, gettext("Live map"))
          |> assign(:server, server)
          |> assign(:fences, Geofences.list_fences(server.id))
+         |> assign(:show_players?, Geofences.show_players?())
          |> assign(reading: nil, polling?: false, labels?: false, query: "")}
     end
   end
@@ -99,17 +104,6 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
 
       layer ->
         now = DateTime.utc_now()
-        query = String.downcase(assigns.query)
-
-        players =
-          for player <- reading.players, Live.placed?(player) do
-            player
-            |> Map.put(:href, ~p"/players/#{player.id}")
-            |> Map.put(
-              :prohibited?,
-              query != "" and String.contains?(String.downcase(player.name || ""), query)
-            )
-          end
 
         zones =
           for fence <- assigns.fences,
@@ -121,11 +115,26 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
               uniq: true,
               do: %{mode: zone.mode, rects: zone.rects, style: :normal}
 
-        %{layer: layer, players: players, zones: zones, spawns: reading[:spawns] || []}
+        Map.merge(%{layer: layer, zones: zones}, on_the_map(assigns, reading))
     end
   end
 
   defp view(_assigns), do: nil
+
+  # The players and the spawn points, when they may be shown.
+  defp on_the_map(%{show_players?: false}, _reading), do: %{players: [], spawns: []}
+
+  defp on_the_map(%{query: query}, reading) do
+    query = String.downcase(query)
+
+    players =
+      for player <- reading.players, Live.placed?(player) do
+        found? = query != "" and String.contains?(String.downcase(player.name || ""), query)
+        player |> Map.put(:href, ~p"/players/#{player.id}") |> Map.put(:prohibited?, found?)
+      end
+
+    %{players: players, spawns: reading[:spawns] || []}
+  end
 
   # Side, then squad, then the players in it.
   defp squads(players, team) do
@@ -146,7 +155,11 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
       current_path={@current_path}
       nav={assigns[:nav]}
       page_title={@page_title}
-      page_subtitle={gettext("Where every player stands, read from CRCON every few seconds")}
+      page_subtitle={
+        if @show_players?,
+          do: gettext("Where every player stands, read from CRCON every few seconds"),
+          else: gettext("The map the server is on, with its areas and squads")
+      }
     >
       <:actions>
         <.pill_button
@@ -174,7 +187,7 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
               <% end %>
             </span>
             <span class="flex-1"></span>
-            <form id="live-map-search" phx-change="search" class="w-44">
+            <form :if={@show_players?} id="live-map-search" phx-change="search" class="w-44">
               <input
                 type="search"
                 name="q"
@@ -184,7 +197,10 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
                 autocomplete="off"
               />
             </form>
-            <label class="flex items-center gap-2 text-[0.8125rem] text-subtle">
+            <label
+              :if={@show_players?}
+              class="flex items-center gap-2 text-[0.8125rem] text-subtle"
+            >
               <input
                 id="live-map-labels"
                 type="checkbox"
@@ -207,17 +223,28 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
               spawns={@view.spawns}
               labels={@labels?}
             />
-            <p :if={@reading.spawns == nil} id="live-map-no-spawns" class="text-xs text-muted">
+            <p
+              :if={@show_players? and @reading.spawns == nil}
+              id="live-map-no-spawns"
+              class="text-xs text-muted"
+            >
               {gettext(
                 "Garrisons and outposts show while the module reads the positions: an area on, or \"Keep reading positions with no area on\" or \"Record the matches\" in the map areas settings."
               )}
             </p>
-            <p :if={@reading.spawns != nil} id="live-map-spawns" class="text-xs text-muted">
+            <p
+              :if={@show_players? and @reading.spawns != nil}
+              id="live-map-spawns"
+              class="text-xs text-muted"
+            >
               {gettext(
                 "Garrisons (flag) and outposts (triangle): deduced from where each side spawned over the last ten minutes, faded when unused for three. A garrison only one squad has used reads as an outpost."
               )}
             </p>
-            <p class="text-xs text-muted">
+            <p :if={!@show_players?} id="live-map-hidden" class="text-xs text-muted">
+              {Text.players_hidden()}
+            </p>
+            <p :if={@show_players?} class="text-xs text-muted">
               {gettext(
                 "Click a player to open their page. A found player is ringed. Players on the spawn screen are not on the map."
               )}
@@ -256,7 +283,10 @@ defmodule HllConditionalActionsWeb.LiveMapLive do
                 data-squad-player={player.name}
                 class="flex items-center gap-2 text-[0.8125rem] hover:underline"
               >
-                <span class={["min-w-0 flex-1 truncate", !Live.placed?(player) && "text-muted"]}>
+                <span class={[
+                  "min-w-0 flex-1 truncate",
+                  @show_players? && !Live.placed?(player) && "text-muted"
+                ]}>
                   {player.name}
                 </span>
                 <span class="text-xs text-subtle">{player.role && Text.role_name(player.role)}</span>

@@ -165,6 +165,40 @@ defmodule HllConditionalActionsWeb.ReplayLiveTest do
     assert has_element?(view, "#replay-missing")
   end
 
+  test "the match being played is not shown until it ends", %{conn: conn, server: server, t0: t0} do
+    now = DateTime.utc_now() |> DateTime.to_unix()
+
+    ana = %{
+      id: "p1",
+      name: "Ana",
+      team: :allies,
+      role: nil,
+      squad: nil,
+      position: {0.0, 1.0, 0.0}
+    }
+
+    frames = for ago <- 60..10//-10, do: {now - ago, [ana]}
+    {:ok, _} = Geofences.save_replay(server.id, "kursk_warfare", frames, [])
+
+    {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/replay")
+    assert has_element?(view, "#replay-in-progress")
+    assert has_element?(view, "#replay-session-0")
+    refute has_element?(view, "#replay-session-1")
+
+    # Nor by its address, alone or behind a match that ended.
+    {:ok, view, _html} =
+      live(conn, ~p"/servers/#{server.id}/replay?#{[from: now - 70, to: now]}")
+
+    render_async(view)
+    assert has_element?(view, "#replay-missing")
+
+    {:ok, view, _html} =
+      live(conn, ~p"/servers/#{server.id}/replay?#{[from: DateTime.to_unix(t0), to: now]}")
+
+    render_async(view)
+    assert has_element?(view, "#replay-clock", "0:00 / 1:50")
+  end
+
   test "the module's frame search finds the frame at or before a moment" do
     times = {10, 20, 30}
     alias HllConditionalActionsWeb.ReplayLive
