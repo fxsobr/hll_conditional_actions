@@ -45,7 +45,7 @@ services:
     # Built by the release workflow and pulled from here, so upgrading is a
     # download rather than a compile. `git checkout v0.2.0` is what selects the
     # version: the compose file at that tag names that image.
-    image: ghcr.io/fxsobr/hll_conditional_actions:${APP_VERSION:-v0.9.7}
+    image: ghcr.io/fxsobr/hll_conditional_actions:${APP_VERSION:-v0.9.8}
     # Kept so the stack can still be built from source — on an architecture
     # with no published image, or from an unreleased commit:
     #
@@ -77,6 +77,7 @@ services:
       ENCRYPTION_KEY: "${ENCRYPTION_KEY:?generate one with openssl rand -base64 32}"
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-en}
       ENGINE_ENABLED: ${ENGINE_ENABLED:-true}
+      SHOW_PLAYERS_ON_MAP: ${SHOW_PLAYERS_ON_MAP:-false}
       EXECUTION_RETENTION_DAYS: ${EXECUTION_RETENTION_DAYS:-30}
       POOL_SIZE: ${POOL_SIZE:-10}
       # A Discord webhook URL for alerts about the app itself (streams down,
@@ -144,7 +145,7 @@ services:
   caddy:
     # Not the stock Caddy: this one carries the rate limiting module, so there
     # is nothing on Docker Hub to pull. The release workflow builds it too.
-    image: ghcr.io/fxsobr/hll_conditional_actions-caddy:${APP_VERSION:-v0.9.7}
+    image: ghcr.io/fxsobr/hll_conditional_actions-caddy:${APP_VERSION:-v0.9.8}
     build:
       context: ./deploy/caddy
     restart: unless-stopped

@@ -37,6 +37,16 @@ defmodule HllConditionalActions.Geofences do
   # Chunks further apart than this, or on another layer, are two sessions.
   @session_gap 180
 
+  @doc """
+  Whether the pages may show where the players are during a match:
+  `SHOW_PLAYERS_ON_MAP`, off by default, since an admin who is playing could
+  pass the other side's positions on. It only changes what is shown: the
+  areas are watched and enforced either way.
+  """
+  @spec show_players?() :: boolean()
+  def show_players?,
+    do: Application.get_env(:hll_conditional_actions, :show_players_on_map, false)
+
   # ── PubSub ─────────────────────────────────────────────────────────────────
 
   @doc "Subscribes the caller to a server's areas, events and status."
@@ -583,6 +593,28 @@ defmodule HllConditionalActions.Geofences do
     |> Repo.all()
     |> sessions()
     |> Enum.reverse()
+  end
+
+  @doc """
+  The sessions that may be watched: all of them, or without the one still
+  being recorded while the players are not to be shown (`show_players?/0`).
+  """
+  @spec watchable_sessions([map()], DateTime.t()) :: [map()]
+  def watchable_sessions(sessions, now \\ DateTime.utc_now()) do
+    case hidden_since(sessions, now) do
+      nil -> sessions
+      since -> Enum.filter(sessions, &DateTime.before?(&1.from, since))
+    end
+  end
+
+  @doc """
+  From when on the replay is not to be shown: the start of the session still
+  being recorded, or nil when everything may be.
+  """
+  @spec hidden_since([map()], DateTime.t()) :: DateTime.t() | nil
+  def hidden_since(sessions, now \\ DateTime.utc_now()) do
+    recording = Enum.find(sessions, &(DateTime.diff(now, &1.to) <= @session_gap))
+    if recording && not show_players?(), do: recording.from
   end
 
   @doc """

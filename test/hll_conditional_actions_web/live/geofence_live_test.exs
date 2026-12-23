@@ -47,6 +47,15 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
     %{conn: conn}
   end
 
+  # What an `.env` with SHOW_PLAYERS_ON_MAP=true sets; off by default.
+  defp show_players(_context) do
+    Application.put_env(:hll_conditional_actions, :show_players_on_map, true)
+
+    on_exit(fn ->
+      Application.put_env(:hll_conditional_actions, :show_players_on_map, false)
+    end)
+  end
+
   defp lastcap(server, attrs \\ %{}) do
     {:ok, fence} =
       Geofences.create_fence(
@@ -272,7 +281,37 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
     assert has_element?(view, "#geofence-map-canvas [data-heat] circle")
   end
 
+  describe "with the players not to be shown, the default" do
+    test "the live map has the squads, and nobody on the map", %{conn: conn} do
+      server = server_fixture()
+      {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/live-map")
+      render_async(view)
+
+      assert has_element?(view, "#live-map-canvas")
+      assert has_element?(view, "#live-map-hidden")
+      assert has_element?(view, ~s(#live-map-squads [data-squad-player="Xu"]))
+      refute has_element?(view, "#live-map-canvas [data-player]")
+      refute has_element?(view, "#live-map-search")
+    end
+
+    test "the areas page tells who is in an area, not where", %{conn: conn} do
+      server = server_fixture()
+      _fence = lastcap(server)
+      {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")
+      render_async(view)
+
+      assert has_element?(view, "#geofence-map-canvas")
+      assert has_element?(view, "#geofence-map-hidden")
+      refute has_element?(view, "#geofence-map-canvas [data-player]")
+      refute has_element?(view, "#geofence-map-live")
+      assert has_element?(view, "[data-offender]", "Lastcap")
+      refute has_element?(view, "[data-offender] .font-mono")
+    end
+  end
+
   describe "the live map" do
+    setup :show_players
+
     test "shows every player, by side and squad, linking to them", %{conn: conn} do
       server = server_fixture()
       {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/live-map")
@@ -287,6 +326,8 @@ defmodule HllConditionalActionsWeb.GeofenceLiveTest do
   end
 
   describe "the map" do
+    setup :show_players
+
     test "opens on the map the server is playing", %{conn: conn} do
       server = server_fixture()
       {:ok, view, _html} = live(conn, ~p"/servers/#{server.id}/geofences")

@@ -255,9 +255,11 @@ defmodule HllConditionalActionsWeb.PlayerLive.Show do
   def handle_info(_message, socket), do: {:noreply, socket}
 
   # The player's last minutes on the map, from the map areas' watcher of the
-  # server they are on, with that layer: nil when it was not reading.
+  # server they are on, with that layer: nil when it was not reading, or when
+  # the players are not to be shown on the maps.
   defp trail(server_id, player_id) do
-    with %{layer: id, points: [_, _ | _] = points} <- Watcher.trail(server_id, player_id),
+    with true <- Geofences.show_players?(),
+         %{layer: id, points: [_, _ | _] = points} <- Watcher.trail(server_id, player_id),
          %{} = layer <- Maps.layer(:hll, id) do
       %{layer: layer, points: Enum.map(points, fn {_at, x, y} -> {x, y} end)}
     else

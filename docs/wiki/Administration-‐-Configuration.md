@@ -16,6 +16,7 @@ See [`.env.example`](https://github.com/fxsobr/hll_conditional_actions/blob/main
 | `POOL_SIZE` | no | `10` | Database pool |
 | `DEFAULT_LOCALE` | no | `en` | `en`, `pt_BR` or `es` |
 | `ENGINE_ENABLED` | no | `true` | `false` serves the UI without connecting to CRCON |
+| `SHOW_PLAYERS_ON_MAP` | no | `false` | `true` shows where the players are during a match — see [Who can see the players](https://github.com/fxsobr/hll_conditional_actions/wiki/User-Guide-%E2%80%90-Features-%E2%80%90-Map-areas#who-can-see-the-players) |
 | `EXECUTION_RETENTION_DAYS` | no | `30` | How long the rule history is kept |
 | `CONNECT_DELAY_MS` | no | `5000` | How long to wait after a connect before evaluating rules |
 | `ALERT_WEBHOOK_URL` | no | — | A Discord webhook for alerts about the app itself: a CRCON stream down for five minutes (and its return), errors, pages slower than five seconds. Empty means no alerts |

@@ -69,6 +69,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
          |> assign(:webhooks, Discord.webhook_options())
          |> assign(editing: nil, form: nil, simple?: true, key_touched?: true)
          |> assign(zone: nil, fence_params: %{}, json_text: "", tool: "cell")
+         |> assign(:show_players?, Geofences.show_players?())
          |> assign(live?: connected?(socket), follow_live?: true, polling?: false, live: nil)
          |> load()
          |> then(&assign(&1, preview_layer: known_layer(&1.assigns.status), layer_note: nil))
@@ -847,25 +848,30 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
     reasons =
       for {area, {:unavailable, reason}} <- resolved, area.style != :muted, uniq: true, do: reason
 
-    live = assigns.live
     current = current_layer(assigns)
-
-    players =
-      if (assigns.live? and live) && live.layer == layer.id,
-        do: Enum.map(live.players, &mark(&1, checks(drawn, layer))),
-        else: []
+    players = players_on(assigns, drawn, layer)
 
     %{
       layer: layer,
       zones: zones,
       reasons: reasons,
       players: players,
+      # The ones drawn: `players` is read either way, for who is in an area.
+      drawn_players: if(assigns.show_players?, do: players, else: []),
       heat: if(assigns[:heat?], do: assigns.heat, else: []),
       current?: current == layer.id,
       current: current && Maps.layer(:hll, current),
       drawn?: drawn != []
     }
   end
+
+  # The players read, on the map the server is on.
+  defp players_on(%{live?: true, live: %{layer: id, players: players}}, drawn, %{id: id} = layer) do
+    checks = checks(drawn, layer)
+    Enum.map(players, &mark(&1, checks))
+  end
+
+  defp players_on(_assigns, _drawn, _layer), do: []
 
   # Each side's resolved areas, for the sides each area covers.
   defp checks(drawn, layer) do
@@ -993,7 +999,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
             tool={map_editable?(assigns) && @tool}
             note={@layer_note}
           />
-          <.legend live?={@live?} />
+          <.legend live?={@live? and @show_players?} />
           <p :for={reason <- (@view && @view.reasons) || []} class="text-sm text-warning">
             {reason_text(reason)}
           </p>
@@ -1243,7 +1249,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                   <span class="truncate">
                     <strong :if={event.player_name} class="font-semibold">{event.player_name}</strong>
                     <span class={kind_tone(event.kind)}>{kind_text(event.kind)}</span>
-                    <span :if={event.cell} class="font-mono text-xs text-subtle">· {event.cell}</span>
+                    <span :if={@show_players? && event.cell} class="font-mono text-xs text-subtle">· {event.cell}</span>
                     <span class="text-muted">· {event.geofence_name}</span>
                   </span>
                   <span
@@ -1265,7 +1271,10 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
               <div class="flex flex-wrap items-center gap-2">
                 <.layer_picker id="geofence-map" view={@view} />
                 <span class="flex-1"></span>
-                <label class="flex items-center gap-2 text-[0.8125rem] text-subtle">
+                <label
+                  :if={@show_players?}
+                  class="flex items-center gap-2 text-[0.8125rem] text-subtle"
+                >
                   <input
                     id="geofence-map-live"
                     type="checkbox"
@@ -1287,13 +1296,22 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
                 </label>
               </div>
               <.map_body id="geofence-map" view={@view} team={:both} tool={nil} note={@layer_note} />
-              <.legend live?={@live?} />
+              <.legend live?={@live? and @show_players?} />
+              <p :if={!@show_players?} id="geofence-map-hidden" class="text-xs text-muted">
+                {Text.players_hidden()}
+              </p>
               <p :if={@view && !@view.drawn?} class="text-sm text-subtle">
                 {gettext("No area is on right now.")}
               </p>
             </div>
 
-            <.offenders view={@view} live?={@live?} live={@live} settings={@settings} />
+            <.offenders
+              view={@view}
+              live?={@live?}
+              live={@live}
+              settings={@settings}
+              show_players?={@show_players?}
+            />
           </section>
         </div>
       </div>
@@ -1589,7 +1607,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
         layer={@view.layer}
         team={@team}
         zones={@view.zones}
-        players={@view.players}
+        players={@view.drawn_players}
         heat={@view[:heat] || []}
         tool={@tool}
       />
@@ -1712,6 +1730,7 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
   attr :live?, :boolean, required: true
   attr :live, :map, default: nil
   attr :settings, :any, required: true
+  attr :show_players?, :boolean, required: true
 
   defp offenders(assigns) do
     assigns =
@@ -1758,8 +1777,10 @@ defmodule HllConditionalActionsWeb.GeofenceLive.Index do
               {player.name}
             </strong>
             <span class="text-xs text-subtle">
-              <span class="font-mono">{Grid.cell_at(@view.layer, player.position)}</span>
-              · {player.area}
+              <span :if={@show_players?}>
+                <span class="font-mono">{Grid.cell_at(@view.layer, player.position)}</span> ·
+              </span>
+              {player.area}
             </span>
           </article>
       <% end %>
